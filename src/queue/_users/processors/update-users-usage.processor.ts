@@ -38,33 +38,31 @@ export class UpdateUsersUsageQueueProcessor extends WorkerHost {
     }
 
     private async handleUpdateUsersUsage(job: Job<{ u: string; b: string; n: string }[]>) {
-        try {
-            const userUsageList = job.data;
+        const userUsageList = job.data;
 
-            const updatedUsers = await this.commandBus.execute(
-                new BulkIncrementUsedTrafficCommand(userUsageList),
-            );
+        const updatedUsers = await this.commandBus.execute(
+            new BulkIncrementUsedTrafficCommand(userUsageList),
+        );
 
-            if (!updatedUsers.isOk) {
-                throw new Error(JSON.stringify(updatedUsers));
-            }
+        if (!updatedUsers.isOk) {
+            throw new Error(JSON.stringify(updatedUsers));
+        }
 
-            if (updatedUsers.response.length > 0) {
+        if (updatedUsers.response.length > 0) {
+            try {
                 await this.usersQueuesService.fireUserEventBulk({
                     users: updatedUsers.response,
                     userEvent: EVENTS.USER.FIRST_CONNECTED,
                 });
+            } catch (error) {
+                // The traffic increment is already committed; notification failure must not
+                // cause the queue to replay the same byte increments.
+                this.logger.warn(`Failed to dispatch first-connection events: ${String(error)}`);
             }
-
-            return ok({
-                affectedRows: userUsageList.length,
-            });
-        } catch (error) {
-            this.logger.error(
-                `Error handling "${USERS_JOB_NAMES.UPDATE_USERS_USAGE}" job: ${error}`,
-            );
-
-            return;
         }
+
+        return ok({
+            affectedRows: userUsageList.length,
+        });
     }
 }
