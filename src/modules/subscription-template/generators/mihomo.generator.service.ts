@@ -6,10 +6,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isNonEmptyObject, parseIntRangeUtil } from '@common/utils';
 import { FINGERPRINTS } from '@libs/contracts/constants';
 
+import { HostWithRawInbound } from '@modules/hosts/entities/host-with-inbound-tag.entity';
 import { SubscriptionTemplateService } from '@modules/subscription-template/subscription-template.service';
+import { UserEntity } from '@modules/users/entities';
 
 import { applyHostMapper } from '../host-mapper';
 import { ResolvedProxyConfig } from '../resolve-proxy/interfaces';
+import { MieruGeneratorService } from './mieru.generator.service';
 
 export interface MihomoData {
     proxies: ProxyNode[];
@@ -81,6 +84,8 @@ interface ProxyNode {
     udp: boolean;
     uuid?: string;
     serverDescription?: string;
+    transport?: 'TCP' | 'UDP';
+    username?: string;
 }
 
 const UNSUPPORTED_TRANSPORTS = new Set(['kcp']);
@@ -126,13 +131,18 @@ interface RemnawaveRootConfig {
 export class MihomoGeneratorService {
     private readonly logger = new Logger(MihomoGeneratorService.name);
 
-    constructor(private readonly subscriptionTemplateService: SubscriptionTemplateService) {}
+    constructor(
+        private readonly subscriptionTemplateService: SubscriptionTemplateService,
+        private readonly mieruGeneratorService: MieruGeneratorService,
+    ) {}
 
     public async generateConfig(
         hosts: ResolvedProxyConfig[],
         isStash = false,
         isExtendedClient = false,
         overrideTemplateName?: string,
+        hostEntities?: HostWithRawInbound[],
+        user?: UserEntity,
     ): Promise<string> {
         try {
             const templateType = isStash ? 'STASH' : 'MIHOMO';
@@ -163,6 +173,17 @@ export class MihomoGeneratorService {
 
                 data.proxies.push(node);
                 proxyRemarks.push(host.finalRemark);
+            }
+
+            if (!isStash && hostEntities && user) {
+                const mieruProxies = this.mieruGeneratorService.generateProxyNodes(
+                    hostEntities,
+                    hosts,
+                    user,
+                    includeHidden,
+                );
+                data.proxies.push(...mieruProxies);
+                proxyRemarks.push(...mieruProxies.map((proxy) => proxy.name));
             }
 
             return await this.renderConfig(data, proxyRemarks, yamlConfig);

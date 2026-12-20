@@ -1,15 +1,25 @@
 import { HostsEntity } from './hosts.entity';
 
+export interface IHostMieruServer {
+    nodeUuid: string;
+    nodeName: string;
+    address: string;
+    port: number;
+    protocol: 'TCP' | 'UDP';
+}
+
 type HostWithRawInboundConstructorData = {
     rawInbound: object | null;
     inboundTag: string;
     xrayJsonTemplate: object | null;
+    mieruServers?: IHostMieruServer[];
 } & ConstructorParameters<typeof HostsEntity>[0];
 
 export class HostWithRawInbound extends HostsEntity {
     public rawInbound: object | null;
     public inboundTag: string;
     public xrayJsonTemplate: object | null;
+    public mieruServers: IHostMieruServer[];
 
     constructor(data: HostWithRawInboundConstructorData) {
         super(data);
@@ -17,5 +27,6 @@ export class HostWithRawInbound extends HostsEntity {
         this.rawInbound = data.rawInbound;
         this.inboundTag = data.inboundTag;
         this.xrayJsonTemplate = data.xrayJsonTemplate;
+        this.mieruServers = data.mieruServers ?? [];
     }
 }

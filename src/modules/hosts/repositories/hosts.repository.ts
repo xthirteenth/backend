@@ -1,3 +1,5 @@
+import type { IHostMieruServer } from '../entities/host-with-inbound-tag.entity';
+
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
 import { Prisma } from '@prisma/client';
@@ -222,6 +224,85 @@ export class HostsRepository implements ICrud<HostsEntity> {
             .$if(!returnHiddenHosts, (eb) => eb.where('hosts.isHidden', '=', false))
             .orderBy('hosts.viewPosition', 'asc')
             .execute();
+    }
+
+    public async getMieruServersByHostUuids(
+        hostUuids: string[],
+    ): Promise<Map<string, IHostMieruServer[]>> {
+        const result = new Map<string, IHostMieruServer[]>();
+
+        if (hostUuids.length === 0) {
+            return result;
+        }
+
+        const relations = await this.prisma.tx.hostsToNodes.findMany({
+            where: {
+                hostUuid: { in: hostUuids },
+                node: { isDisabled: false },
+            },
+            select: {
+                hostUuid: true,
+                node: {
+                    select: {
+                        uuid: true,
+                        name: true,
+                        address: true,
+                        nodeMetas: { select: { metadata: true } },
+                    },
+                },
+            },
+        });
+
+        for (const relation of relations) {
+            const metadata = relation.node.nodeMetas[0]?.metadata;
+            if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+                continue;
+            }
+
+            const aexva = (metadata as Record<string, unknown>).aexva;
+            if (!aexva || typeof aexva !== 'object' || Array.isArray(aexva)) {
+                continue;
+            }
+
+            const mieru = (aexva as Record<string, unknown>).mieru;
+            if (!mieru || typeof mieru !== 'object' || Array.isArray(mieru)) {
+                continue;
+            }
+
+            const settings = mieru as Record<string, unknown>;
+            const port = settings.port;
+            const protocol = settings.protocol;
+            const configuredAddress = settings.address;
+            const address =
+                typeof configuredAddress === 'string' && configuredAddress.trim().length > 0
+                    ? configuredAddress.trim()
+                    : relation.node.address;
+
+            if (
+                settings.enabled !== true ||
+                typeof port !== 'number' ||
+                !Number.isInteger(port) ||
+                port < 1 ||
+                port > 65535 ||
+                (protocol !== 'TCP' && protocol !== 'UDP') ||
+                !address ||
+                /[\s/@?#]/.test(address)
+            ) {
+                continue;
+            }
+
+            const hostServers = result.get(relation.hostUuid) ?? [];
+            hostServers.push({
+                nodeUuid: relation.node.uuid,
+                nodeName: relation.node.name,
+                address,
+                port,
+                protocol,
+            });
+            result.set(relation.hostUuid, hostServers);
+        }
+
+        return result;
     }
 
     public async getInboundsByUuids(uuids: string[]) {
