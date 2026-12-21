@@ -40,6 +40,7 @@ jobs:
         run: npm run build
 
   docker:
+    needs: checks
     name: Build backend image
     runs-on: ubuntu-latest
     permissions:
