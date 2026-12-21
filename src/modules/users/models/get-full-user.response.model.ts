@@ -1,3 +1,4 @@
+import { createAexvaSubscriptionLink } from '@common/utils/aexva-subscription-link';
 import { TResetPeriods, TUsersStatus } from '@libs/contracts/constants';
 
 import { InternalSquadEntity } from '@modules/internal-squads/entities';
@@ -79,7 +80,7 @@ export class GetFullUserResponseModel {
         this.createdAt = entity.createdAt;
         this.updatedAt = entity.updatedAt;
 
-        this.subscriptionUrl = `https://${subPublicDomain}/${entity.shortUuid}`;
+        this.subscriptionUrl = createAexvaSubscriptionLink(subPublicDomain, entity.shortUuid);
         this.activeInternalSquads = entity.activeInternalSquads;
 
         this.userTraffic = {
@@ -89,7 +90,5 @@ export class GetFullUserResponseModel {
             lastConnectedNodeUuid: entity.userTraffic.lastConnectedNodeUuid,
             firstConnectedAt: entity.userTraffic.firstConnectedAt,
         };
-
-        this.subscriptionUrl = `https://${subPublicDomain}/${entity.shortUuid}`;
     }
 }

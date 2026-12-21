@@ -30,3 +30,8 @@ Mieru proxies are appended only for nodes attached to hosts that survived normal
 ## AEXVA images
 
 The integration branch CI builds the pinned AEXVA frontend and packages it in the backend image. On pushes that pass the Docker checks, CI publishes `ghcr.io/xthirteenth/backend:sha-<backend-commit>` and node CI publishes `ghcr.io/xthirteenth/node:sha-<node-commit>`. Set `AEXVA_BACKEND_IMAGE` and `AEXVA_NODE_IMAGE` to verified tags (or digests) in the respective Compose environment. No deployment is performed by CI. The backend entrypoint migrates and seeds its configured database: use an isolated database for the first launch.
+
+
+## AEXVA-only subscription distribution
+
+Public links use `aexva://import/v1/<base64url(HTTPS subscription endpoint)>`. The original `SUB_PUBLIC_DOMAIN` remains the internal API location (including any path prefix). Base64url is encoding, not encryption; the entire link is a bearer credential. Ordinary user and webhook responses keep the existing `subscriptionUrl` field, now using the AEXVA scheme. Public legacy configuration endpoints are refused. The public info endpoint retains metadata but no raw proxy links; authenticated administrative diagnostics remain available. No database migration is needed. The X-AEXVA-Client header selects our API, not cryptographic client authentication.

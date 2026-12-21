@@ -16,50 +16,19 @@ import {
 import { GetSubscriptionInfoByShortUuidCommand } from '@libs/contracts/commands';
 
 import type { ISRRContext } from '@modules/subscription-response-rules/interfaces';
-import { ResponseRulesEncryptionService } from '@modules/subscription-response-rules/services/response-rules-encryption.service';
 
 import {
-    GetSubscriptionByShortUuidByClientTypeParamDto,
     GetSubscriptionByShortUuidParamDto,
     GetSubscriptionInfoParamDto,
     GetSubscriptionInfoResponseDto,
 } from '../dto';
-import {
-    SubscriptionNotFoundResponse,
-    SubscriptionRawResponse,
-    SubscriptionWithConfigResponse,
-} from '../models';
 import { SubscriptionService } from '../subscription.service';
 
 @ApiTags(CONTROLLERS_INFO.SUBSCRIPTION.tag)
 @UseFilters(HttpExceptionFilter)
 @Controller(SUBSCRIPTION_CONTROLLER)
 export class SubscriptionController {
-    constructor(
-        private readonly subscriptionService: SubscriptionService,
-        private readonly responseRulesEncryptionService: ResponseRulesEncryptionService,
-    ) {}
-
-    private async finalizeSubscriptionResponse(
-        response: Response,
-        srrContext: ISRRContext,
-        result: SubscriptionWithConfigResponse,
-    ): Promise<Response> {
-        let body = result.body;
-        let contentType = result.contentType;
-
-        if (srrContext.encryption) {
-            body = await this.responseRulesEncryptionService.encrypt(body, srrContext.encryption);
-            contentType = 'text/plain';
-        }
-
-        response.set({
-            ...result.headers,
-            ...srrContext.headersToApply,
-        });
-
-        return response.type(contentType).send(body);
-    }
+    constructor(private readonly subscriptionService: SubscriptionService) {}
 
     @Endpoint({
         command: GetSubscriptionInfoByShortUuidCommand,
@@ -90,32 +59,18 @@ export class SubscriptionController {
         @Res() response: Response,
         @Headers('x-aexva-client') aexvaClient?: string,
     ): Promise<Response> {
-        if (aexvaClient === '1') {
-            const result = await this.subscriptionService.getAexvaMobileSubscription(
-                srrContext,
-                param.shortUuid,
-            );
-            response.set('Cache-Control', 'private, no-store');
-            response.vary('X-AEXVA-Client');
-            return result
-                ? response.json(result)
-                : response.status(404).json({ error: 'Subscription unavailable' });
-        }
+        response.set('Cache-Control', 'private, no-store');
         response.vary('X-AEXVA-Client');
-        const result = await this.subscriptionService.getSubscriptionByShortUuid(
+        if (aexvaClient !== '1') {
+            return response.status(404).json({ error: 'Subscription unavailable' });
+        }
+        const result = await this.subscriptionService.getAexvaMobileSubscription(
             srrContext,
             param.shortUuid,
         );
-
-        if (result instanceof SubscriptionNotFoundResponse) {
-            return response.status(404).send(result);
-        }
-
-        if (result instanceof SubscriptionRawResponse) {
-            return response.status(200).send(result);
-        }
-
-        return this.finalizeSubscriptionResponse(response, srrContext, result);
+        return result
+            ? response.json(result)
+            : response.status(404).json({ error: 'Subscription unavailable' });
     }
 
     @UseFilters(PublicHttpExceptionFilter)
@@ -139,26 +94,11 @@ export class SubscriptionController {
             : response.status(404).json({ error: 'Profile unavailable' });
     }
 
+    // Explicitly refuse old client-specific subscription formats.
     @UseFilters(PublicHttpExceptionFilter)
     @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid' + '/:clientType'])
-    async getSubscriptionByClientType(
-        @GetSrrContext() srrContext: ISRRContext,
-        @Param() param: GetSubscriptionByShortUuidByClientTypeParamDto,
-        @Res() response: Response,
-    ): Promise<Response> {
-        const result = await this.subscriptionService.getSubscriptionByShortUuid(
-            srrContext,
-            param.shortUuid,
-        );
-
-        if (result instanceof SubscriptionNotFoundResponse) {
-            return response.status(404).send(result);
-        }
-
-        if (result instanceof SubscriptionRawResponse) {
-            return response.status(200).send(result);
-        }
-
-        return this.finalizeSubscriptionResponse(response, srrContext, result);
+    async getSubscriptionByClientType(@Res() response: Response): Promise<Response> {
+        response.set('Cache-Control', 'private, no-store');
+        return response.status(404).json({ error: 'Subscription unavailable' });
     }
 }

@@ -5,6 +5,7 @@ import { TUsersStatus, USERS_STATUS_VALUES } from '@libs/contracts/constants';
 import { SubscriptionSettingsEntity } from '@modules/subscription-settings/entities';
 import { UserEntity } from '@modules/users/entities';
 
+import { createAexvaSubscriptionLink } from '../aexva-subscription-link';
 import { prettyBytesUtil } from '../bytes';
 import { getNextTrafficResetAt } from '../get-next-traffic-reset-at.util';
 import { parseTemplate, renderTemplate } from './template-parser';
@@ -44,7 +45,7 @@ export class TemplateEngine {
             USERNAME: () => user.username,
             EMAIL: () => user.email || '',
             TELEGRAM_ID: () => user.telegramId?.toString() || '',
-            SUBSCRIPTION_URL: () => `https://${subPublicDomain}/${user.shortUuid}`,
+            SUBSCRIPTION_URL: () => createAexvaSubscriptionLink(subPublicDomain, user.shortUuid),
             TAG: () => user.tag || '',
             EXPIRE_UNIX: () => dayjs(user.expireAt).unix(),
             SHORT_UUID: () => user.shortUuid,

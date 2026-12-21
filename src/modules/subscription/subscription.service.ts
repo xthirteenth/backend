@@ -9,6 +9,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { TypedConfigService } from '@common/config/app-config';
 import { fail, ok, TResult } from '@common/types';
+import { createAexvaSubscriptionLink } from '@common/utils/aexva-subscription-link';
 import { prettyBytesUtil } from '@common/utils/bytes/pretty-bytes.util';
 import { hasContent } from '@common/utils/convert-type';
 import { HwidHeaders } from '@common/utils/extract-hwid-headers';
@@ -597,7 +598,7 @@ export class SubscriptionService {
         params: IGetSubscriptionInfo,
     ): Promise<TResult<SubscriptionRawResponse>> {
         try {
-            const { searchBy, authenticated, userEntity: userEntityParam } = params;
+            const { searchBy, userEntity: userEntityParam } = params;
 
             let userEntity: UserEntity | undefined = userEntityParam;
 
@@ -624,55 +625,9 @@ export class SubscriptionService {
                 return fail(ERRORS.USER_NOT_FOUND);
             }
 
-            let settings: SubscriptionSettingsEntity | null = null;
-            let hostsOverrides: ExternalSquadEntity['hostOverrides'] | undefined;
-
-            if (params.overrides) {
-                settings = params.overrides.subscriptionSettings;
-                hostsOverrides = params.overrides.hostsOverrides;
-            } else if (params.subscriptionSettingsRaw) {
-                settings = params.subscriptionSettingsRaw;
-            } else {
-                settings = await this.queryBus.execute(new GetCachedSubscriptionSettingsQuery());
-            }
-
-            if (!settings) {
-                return fail(ERRORS.INTERNAL_SERVER_ERROR);
-            }
-
-            if (userEntity.externalSquadUuid && !params.overrides) {
-                const {
-                    subscriptionSettings: patchedSubscriptionSettings,
-                    hostsOverrides: patchedHostsOverrides,
-                } = await this.applyMaybeExternalSquadOverrides(
-                    settings,
-                    userEntity.externalSquadUuid,
-                );
-
-                settings = patchedSubscriptionSettings;
-                hostsOverrides = patchedHostsOverrides;
-            }
-
-            let formattedHosts: ResolvedProxyConfig[] = [];
-            let xrayLinks: string[] = [];
-            const ssConfLinks: Record<string, string> = {};
-
-            if (!settings.hwidSettings.enabled || authenticated) {
-                const hostsResponse = await this.queryBus.execute(
-                    new GetHostsForUserQuery(userEntity.id, false, false),
-                );
-
-                formattedHosts = await this.resolveProxyConfigService.resolveProxyConfig({
-                    subscriptionSettings: settings,
-                    hosts: hostsResponse.isOk ? hostsResponse.response : [],
-                    user: userEntity,
-                    hostsOverrides,
-                });
-
-                xrayLinks = this.xrayGeneratorService.generateLinks(formattedHosts, false);
-            }
-
-            return ok(await this.getUserInfo(userEntity, xrayLinks, ssConfLinks));
+            // Ordinary subscription responses only distribute the AEXVA link.
+            // Raw protocol configurations remain available via protected diagnostic APIs.
+            return ok(await this.getUserInfo(userEntity, [], {}));
         } catch (error) {
             this.logger.error(`Error getting subscription info: ${error}`);
             return fail(ERRORS.INTERNAL_SERVER_ERROR);
@@ -1050,7 +1005,7 @@ export class SubscriptionService {
     }
 
     private resolveSubscriptionUrl(shortUuid: string): string {
-        return `https://${this.subPublicDomain}/${shortUuid}`;
+        return createAexvaSubscriptionLink(this.subPublicDomain, shortUuid);
     }
 
     private async updateAndReportSubscriptionRequest(args: ISubscriptionRequest): Promise<void> {
