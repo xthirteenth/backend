@@ -242,11 +242,16 @@ export class HostsRepository implements ICrud<HostsEntity> {
             },
             select: {
                 hostUuid: true,
+                host: { select: { configProfileInboundUuid: true } },
                 node: {
                     select: {
                         uuid: true,
                         name: true,
                         address: true,
+                        countryCode: true,
+                        configProfileInboundsToNodes: {
+                            select: { configProfileInboundUuid: true },
+                        },
                         nodeMetas: { select: { metadata: true } },
                     },
                 },
@@ -254,6 +259,13 @@ export class HostsRepository implements ICrud<HostsEntity> {
         });
 
         for (const relation of relations) {
+            if (
+                !relation.node.configProfileInboundsToNodes.some(
+                    (inbound) =>
+                        inbound.configProfileInboundUuid === relation.host.configProfileInboundUuid,
+                )
+            )
+                continue;
             const metadata = relation.node.nodeMetas[0]?.metadata;
             if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
                 continue;
@@ -295,6 +307,7 @@ export class HostsRepository implements ICrud<HostsEntity> {
             hostServers.push({
                 nodeUuid: relation.node.uuid,
                 nodeName: relation.node.name,
+                countryCode: relation.node.countryCode,
                 address,
                 port,
                 protocol,

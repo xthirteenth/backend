@@ -42,6 +42,9 @@ jobs:
   docker:
     name: Build backend image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,9 +58,27 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: aexva/remnawave-backend:mieru-ci
+          build-args: |
+            __RW_METADATA_GIT_BACKEND_COMMIT=${{ github.sha }}
+            __RW_METADATA_GIT_BRANCH=aexva/mieru-integration
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Validate production Compose
+        env:
+          AEXVA_BACKEND_IMAGE: aexva/remnawave-backend:mieru-ci
         run: |
           cp .env.sample .env
           docker compose -f docker-compose-prod.yml config --quiet
+      - name: Login to AEXVA registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish tested image by commit SHA
+        if: github.event_name == 'push'
+        run: |
+          image=ghcr.io/xthirteenth/backend:sha-${GITHUB_SHA}
+          docker tag aexva/remnawave-backend:mieru-ci "$image"
+          docker push "$image"

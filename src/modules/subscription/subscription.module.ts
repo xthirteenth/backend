@@ -44,6 +44,10 @@ export class SubscriptionModule implements NestModule {
                     path: `${SUBSCRIPTION_CONTROLLER}${SUBSCRIPTION_ROUTES.GET}/:shortUuid/:clientType`,
                     method: RequestMethod.GET,
                 },
+                {
+                    path: `${SUBSCRIPTION_CONTROLLER}${SUBSCRIPTION_ROUTES.GET}/:shortUuid/profiles/:profileId`,
+                    method: RequestMethod.GET,
+                },
                 // ...REQUEST_TEMPLATE_TYPE_VALUES.map((clientType) => ({
                 //     path: `${SUBSCRIPTION_CONTROLLER}${SUBSCRIPTION_ROUTES.GET}/:shortUuid/${clientType}`,
                 //     method: RequestMethod.GET,

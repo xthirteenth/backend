@@ -3,6 +3,7 @@ import { HostsEntity } from './hosts.entity';
 export interface IHostMieruServer {
     nodeUuid: string;
     nodeName: string;
+    countryCode: string;
     address: string;
     port: number;
     protocol: 'TCP' | 'UDP';

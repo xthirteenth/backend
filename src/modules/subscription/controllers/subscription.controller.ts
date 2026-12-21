@@ -1,6 +1,6 @@
 import { Response } from 'express';
 
-import { Controller, Get, HttpStatus, Param, Res, UseFilters } from '@nestjs/common';
+import { Controller, Get, Headers, HttpStatus, Param, Res, UseFilters } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
 import { Endpoint } from '@common/decorators/base-endpoint';
@@ -88,7 +88,20 @@ export class SubscriptionController {
         @GetSrrContext() srrContext: ISRRContext,
         @Param() param: GetSubscriptionByShortUuidParamDto,
         @Res() response: Response,
+        @Headers('x-aexva-client') aexvaClient?: string,
     ): Promise<Response> {
+        if (aexvaClient === '1') {
+            const result = await this.subscriptionService.getAexvaMobileSubscription(
+                srrContext,
+                param.shortUuid,
+            );
+            response.set('Cache-Control', 'private, no-store');
+            response.vary('X-AEXVA-Client');
+            return result
+                ? response.json(result)
+                : response.status(404).json({ error: 'Subscription unavailable' });
+        }
+        response.vary('X-AEXVA-Client');
         const result = await this.subscriptionService.getSubscriptionByShortUuid(
             srrContext,
             param.shortUuid,
@@ -103,6 +116,27 @@ export class SubscriptionController {
         }
 
         return this.finalizeSubscriptionResponse(response, srrContext, result);
+    }
+
+    @UseFilters(PublicHttpExceptionFilter)
+    @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid/profiles/:profileId'])
+    async getAexvaMobileProfile(
+        @GetSrrContext() srrContext: ISRRContext,
+        @Param('shortUuid') shortUuid: string,
+        @Param('profileId') profileId: string,
+        @Res() response: Response,
+        @Headers('x-aexva-client') aexvaClient?: string,
+    ): Promise<Response> {
+        response.set('Cache-Control', 'private, no-store');
+        if (aexvaClient !== '1') return response.status(404).json({ error: 'Profile unavailable' });
+        const result = await this.subscriptionService.getAexvaMobileSubscription(
+            srrContext,
+            shortUuid,
+            profileId,
+        );
+        return result
+            ? response.json(result)
+            : response.status(404).json({ error: 'Profile unavailable' });
     }
 
     @UseFilters(PublicHttpExceptionFilter)

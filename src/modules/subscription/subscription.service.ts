@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import _ from 'lodash';
+import { createHash } from 'node:crypto';
 import pMap from 'p-map';
 
 import { Injectable, Logger } from '@nestjs/common';
@@ -298,6 +299,152 @@ export class SubscriptionService {
         } catch (error) {
             this.logger.error(error);
             return new SubscriptionNotFoundResponse();
+        }
+    }
+
+    /** AEXVA v1 mobile contract. Both summary and profile resolve current entitlement. */
+    public async getAexvaMobileSubscription(
+        srrContext: ISRRContext,
+        shortUuid: string,
+        profileId?: string,
+    ): Promise<Record<string, unknown> | null> {
+        try {
+            // Do not bypass custom response restrictions or encrypted subscription rules.
+            if (
+                srrContext.respondWithRemarks ||
+                srrContext.encryption ||
+                srrContext.matchedResponseType === 'BROWSER'
+            )
+                return null;
+
+            const result = await this.queryBus.execute(
+                new GetUserByUniqueFieldQuery({ shortUuid }, { activeInternalSquads: false }),
+            );
+            if (!result.isOk) return null;
+            const user = result.response;
+            if (
+                user.status !== USERS_STATUS.ACTIVE ||
+                user.expireAt.getTime() <= Date.now() ||
+                (user.trafficLimitBytes > 0n &&
+                    user.userTraffic.usedTrafficBytes >= user.trafficLimitBytes)
+            ) {
+                return null;
+            }
+
+            const { subscriptionSettings, hostsOverrides } =
+                await this.applyMaybeExternalSquadOverrides(
+                    srrContext.subscriptionSettings,
+                    user.externalSquadUuid,
+                );
+
+            if (subscriptionSettings.hwidSettings.enabled && !srrContext.disableHwidCheck) {
+                const hwid = await this.checkHwidDeviceLimit(
+                    user,
+                    srrContext.hwidHeaders,
+                    subscriptionSettings.hwidSettings,
+                    srrContext.ip,
+                );
+                if (!hwid.isOk || !hwid.response.subscriptionAllowed) return null;
+            }
+
+            const hosts = await this.queryBus.execute(
+                new GetHostsForUserQuery(user.id, false, false),
+            );
+            if (!hosts.isOk) return null;
+
+            const resolved = await this.resolveProxyConfigService.resolveProxyConfig({
+                subscriptionSettings,
+                hosts: hosts.response,
+                user,
+                hostsOverrides,
+                excludeHostsByTags: srrContext.excludeHostsByTags,
+                matchedRuleName: srrContext.matchedRuleName,
+            });
+            const allowed = new Map(
+                resolved
+                    .filter(
+                        (host) =>
+                            !host.metadata.isDisabled &&
+                            !host.metadata.isHidden &&
+                            !host.metadata.excludeFromSubscriptionTypes.includes('MIHOMO') &&
+                            !host.metadata.excludeFromSubscriptionTypes.includes('SINGBOX'),
+                    )
+                    .map((host) => [host.metadata.uuid, host.finalRemark] as const),
+            );
+
+            const servers = new Map<
+                string,
+                {
+                    id: string;
+                    name: string;
+                    country_code: string;
+                    engine_profile_id: string;
+                    address: string;
+                    port: number;
+                    protocol: 'TCP' | 'UDP';
+                }
+            >();
+            for (const host of hosts.response) {
+                const remark = allowed.get(host.uuid);
+                if (!remark) continue;
+                for (const server of host.mieruServers) {
+                    const id = server.nodeUuid;
+                    if (servers.has(id)) continue;
+                    servers.set(id, {
+                        id,
+                        name: `${remark} - ${server.nodeName}`,
+                        country_code: server.countryCode,
+                        engine_profile_id: id,
+                        address: server.address,
+                        port: server.port,
+                        protocol: server.protocol,
+                    });
+                }
+            }
+
+            if (profileId !== undefined) {
+                const server = servers.get(profileId);
+                if (!server) return null;
+                return {
+                    schema_version: 1,
+                    profile_id: server.engine_profile_id,
+                    config: {
+                        log: { level: 'error' },
+                        inbounds: [],
+                        outbounds: [
+                            {
+                                type: 'mieru',
+                                tag: 'proxy',
+                                server: server.address,
+                                server_port: server.port,
+                                transport: server.protocol,
+                                username: user.id.toString(),
+                                password: user.vlessUuid,
+                            },
+                        ],
+                        route: { final: 'proxy' },
+                    },
+                };
+            }
+
+            // Public summary deliberately contains no bearer token or raw engine credentials.
+            return {
+                schema_version: 1,
+                subscription_id: createHash('sha256').update(shortUuid).digest('hex'),
+                expires_at: user.expireAt.toISOString(),
+                servers: Array.from(
+                    servers.values(),
+                    ({ id, name, country_code, engine_profile_id }) => ({
+                        id,
+                        name,
+                        country_code,
+                        engine_profile_id,
+                    }),
+                ),
+            };
+        } catch {
+            this.logger.warn('AEXVA mobile subscription resolution failed.');
+            return null;
         }
     }
 

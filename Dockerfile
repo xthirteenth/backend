@@ -1,20 +1,27 @@
+# Build the exact AEXVA frontend revision instead of pulling upstream's latest release.
+FROM node:24.22-trixie-slim AS frontend-build
+ARG FRONTEND_COMMIT=dff9639bdf609735246e189b6a59269541fc9056
+WORKDIR /opt/frontend-source
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && git init \
+    && git fetch --depth 1 https://github.com/xthirteenth/frontend.git "${FRONTEND_COMMIT}" \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "${FRONTEND_COMMIT}"
+RUN npm ci --prefer-offline --no-audit --no-fund && npm run start:build
+
 FROM alpine:3.19 AS frontend
 WORKDIR /opt/frontend
-
-ARG BRANCH=main
-ARG FRONTEND_URL=https://github.com/remnawave/frontend/releases/latest/download/remnawave-frontend.zip
 ARG SINGBOX_SCHEMA_URL=https://github.com/BlackDuty/sing-box-schema/releases/download/v1.13.13/schema.json
 ARG MIHOMO_SCHEMA_URL=https://github.com/dongchengjie/meta-json-schema/releases/download/v1.19.29/meta-json-schema.json
-
-RUN apk add --no-cache curl unzip ca-certificates \
-    && curl -L ${FRONTEND_URL} -o frontend.zip \
-    && unzip frontend.zip -d frontend_temp \
-    && curl -L https://validator.remna.dev/wasm_exec.js -o frontend_temp/dist/assets/wasm_exec.js \
-    && curl -L https://validator.remna.dev/xray.schema.json -o frontend_temp/dist/assets/xray.schema.json \
-    && curl -L https://validator.remna.dev/xray.schema.cn.json -o frontend_temp/dist/assets/xray.schema.cn.json \
-    && curl -L ${SINGBOX_SCHEMA_URL} -o frontend_temp/dist/assets/singbox.schema.json \
-    && curl -L ${MIHOMO_SCHEMA_URL} -o frontend_temp/dist/assets/mihomo.schema.json \
-    && curl -L https://validator.remna.dev/main.wasm -o frontend_temp/dist/assets/main.wasm
+COPY --from=frontend-build /opt/frontend-source/dist ./frontend_temp/dist
+RUN apk add --no-cache curl ca-certificates \
+    && curl -fsSL https://validator.remna.dev/wasm_exec.js -o frontend_temp/dist/assets/wasm_exec.js \
+    && curl -fsSL https://validator.remna.dev/xray.schema.json -o frontend_temp/dist/assets/xray.schema.json \
+    && curl -fsSL https://validator.remna.dev/xray.schema.cn.json -o frontend_temp/dist/assets/xray.schema.cn.json \
+    && curl -fsSL ${SINGBOX_SCHEMA_URL} -o frontend_temp/dist/assets/singbox.schema.json \
+    && curl -fsSL ${MIHOMO_SCHEMA_URL} -o frontend_temp/dist/assets/mihomo.schema.json \
+    && curl -fsSL https://validator.remna.dev/main.wasm -o frontend_temp/dist/assets/main.wasm
 
 FROM node:24.22-trixie-slim AS backend-build
 WORKDIR /opt/app
@@ -68,7 +75,8 @@ WORKDIR /opt/app
 ARG BRANCH=main
 ARG __RW_METADATA_VERSION=1.1.1
 ARG __RW_METADATA_GIT_BACKEND_COMMIT=0f344f388807f5323b49024a563b3f8146d66857
-ARG __RW_METADATA_GIT_FRONTEND_COMMIT=0f344f388807f5323b49024a563b3f8146d66857
+ARG FRONTEND_COMMIT=dff9639bdf609735246e189b6a59269541fc9056
+ARG __RW_METADATA_GIT_FRONTEND_COMMIT=${FRONTEND_COMMIT}
 ARG __RW_METADATA_GIT_BRANCH=dev
 ARG __RW_METADATA_BUILD_TIME=2011-11-11T11:11:11Z
 ARG __RW_METADATA_BUILD_NUMBER=0

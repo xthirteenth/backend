@@ -1,5 +1,5 @@
 x-base: &base
-  image: remnawave/backend:3
+  image: ${AEXVA_BACKEND_IMAGE:?Set AEXVA_BACKEND_IMAGE to a verified AEXVA SHA tag or digest}
 
 x-common: &common
   ulimits:

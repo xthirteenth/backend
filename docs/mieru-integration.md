@@ -26,3 +26,7 @@ Use the existing Node Metadata upsert API for the target node. Preserve any unre
 The generated Mihomo proxy uses the numeric Remnawave user ID as the Mieru username and the user's VLESS UUID as the Mieru password. This matches the values the Node integration sends to Mita. `transport` is set to the configured `TCP` or `UDP` listener protocol and `udp` is enabled for UDP associate support.
 
 Mieru proxies are appended only for nodes attached to hosts that survived normal subscription filtering. Disabled nodes, disabled Mieru metadata, invalid ports, and unsupported protocols are skipped. The Mieru proxy is included only in Mihomo output, and only when the corresponding host is not excluded from the `MIHOMO` response type. Stash output intentionally omits Mieru.
+
+## AEXVA images
+
+The integration branch CI builds the pinned AEXVA frontend and packages it in the backend image. On pushes that pass the Docker checks, CI publishes `ghcr.io/xthirteenth/backend:sha-<backend-commit>` and node CI publishes `ghcr.io/xthirteenth/node:sha-<node-commit>`. Set `AEXVA_BACKEND_IMAGE` and `AEXVA_NODE_IMAGE` to verified tags (or digests) in the respective Compose environment. No deployment is performed by CI. The backend entrypoint migrates and seeds its configured database: use an isolated database for the first launch.

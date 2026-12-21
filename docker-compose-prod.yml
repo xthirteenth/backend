@@ -19,7 +19,7 @@ x-env: &env
 
 services:
   remnawave:
-    image: remnawave/backend:3
+    image: ${AEXVA_BACKEND_IMAGE:?Set AEXVA_BACKEND_IMAGE to a verified AEXVA SHA tag or digest}
     container_name: remnawave
     hostname: remnawave
     <<: [*common, *logging, *env]
