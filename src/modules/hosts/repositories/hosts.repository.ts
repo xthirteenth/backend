@@ -312,6 +312,34 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 port,
                 protocol,
             });
+            const rawCascade = (aexva as Record<string, unknown>).cascade;
+            if (rawCascade && typeof rawCascade === 'object' && !Array.isArray(rawCascade)) {
+                const cascade = rawCascade as Record<string, unknown>;
+                if (
+                    cascade.enabled === true &&
+                    cascade.exitAddress === address &&
+                    cascade.exitPort === port &&
+                    cascade.protocol === protocol &&
+                    typeof cascade.entryAddress === 'string' &&
+                    !/[\s/@?#]/.test(cascade.entryAddress) &&
+                    typeof cascade.entryPort === 'number' &&
+                    Number.isInteger(cascade.entryPort) &&
+                    cascade.entryPort >= 1024 &&
+                    cascade.entryPort <= 65535 &&
+                    typeof cascade.countryCode === 'string' &&
+                    /^[A-Z]{2}$/.test(cascade.countryCode)
+                ) {
+                    hostServers.push({
+                        nodeUuid: relation.node.uuid,
+                        nodeName: relation.node.name,
+                        countryCode: relation.node.countryCode,
+                        entryCountryCode: cascade.countryCode,
+                        address: cascade.entryAddress,
+                        port: cascade.entryPort,
+                        protocol,
+                    });
+                }
+            }
             result.set(relation.hostUuid, hostServers);
         }
 

@@ -380,6 +380,7 @@ export class SubscriptionService {
                     name: string;
                     country_code: string;
                     engine_profile_id: string;
+                    entry_country_code?: string;
                     address: string;
                     port: number;
                     protocol: 'TCP' | 'UDP';
@@ -389,11 +390,14 @@ export class SubscriptionService {
                 const remark = allowed.get(host.uuid);
                 if (!remark) continue;
                 for (const server of host.mieruServers) {
-                    const id = server.nodeUuid;
+                    const id = server.entryCountryCode
+                        ? `${server.nodeUuid}-cascade`
+                        : server.nodeUuid;
                     if (servers.has(id)) continue;
                     servers.set(id, {
                         id,
                         name: `${remark} - ${server.nodeName}`,
+                        entry_country_code: server.entryCountryCode,
                         country_code: server.countryCode,
                         engine_profile_id: id,
                         address: server.address,
@@ -435,11 +439,12 @@ export class SubscriptionService {
                 expires_at: user.expireAt.toISOString(),
                 servers: Array.from(
                     servers.values(),
-                    ({ id, name, country_code, engine_profile_id }) => ({
+                    ({ id, name, country_code, engine_profile_id, entry_country_code }) => ({
                         id,
                         name,
                         country_code,
                         engine_profile_id,
+                        ...(entry_country_code ? { entry_country_code } : {}),
                     }),
                 ),
             };

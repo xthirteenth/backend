@@ -2,6 +2,7 @@ import { HostsEntity } from './hosts.entity';
 
 export interface IHostMieruServer {
     nodeUuid: string;
+    entryCountryCode?: string;
     nodeName: string;
     countryCode: string;
     address: string;

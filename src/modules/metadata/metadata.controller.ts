@@ -1,4 +1,4 @@
-import { Body, Controller, HttpStatus, Param, UseFilters, UseGuards } from '@nestjs/common';
+import { Body, Controller, HttpStatus, Param, Post, UseFilters, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { Endpoint } from '@common/decorators/base-endpoint';
@@ -87,6 +87,13 @@ export class MetadataController {
         return {
             response: data,
         };
+    }
+
+    @Post('node/:uuid/aexva-cascade')
+    @Roles(ROLE.ADMIN)
+    async configureCascade(@Param() params: GetNodeMetadataParamDto, @Body() body: unknown) {
+        const result = await this.metadataService.configureCascade(params.uuid, body);
+        return { response: errorHandler(result) };
     }
 
     @Endpoint({
