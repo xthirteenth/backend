@@ -20,13 +20,9 @@
           "show": false,
           "target": "vpn.example.com:443",
           "xver": 0,
-          "serverNames": [
-            "vpn.example.com"
-          ],
+          "serverNames": ["vpn.example.com"],
           "privateKey": "REPLACE_WITH_REALITY_PRIVATE_KEY",
-          "shortIds": [
-            "REPLACE_WITH_REALITY_SHORT_ID"
-          ]
+          "shortIds": ["REPLACE_WITH_REALITY_SHORT_ID"]
         }
       }
     },
@@ -47,13 +43,9 @@
           "show": false,
           "target": "vpn.example.com:443",
           "xver": 0,
-          "serverNames": [
-            "vpn.example.com"
-          ],
+          "serverNames": ["vpn.example.com"],
           "privateKey": "REPLACE_WITH_XHTTP_PRIVATE_KEY",
-          "shortIds": [
-            "REPLACE_WITH_XHTTP_SHORT_ID"
-          ]
+          "shortIds": ["REPLACE_WITH_XHTTP_SHORT_ID"]
         },
         "xhttpSettings": {
           "path": "/aexva-REPLACE_WITH_RANDOM_PATH",
