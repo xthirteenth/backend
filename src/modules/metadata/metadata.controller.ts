@@ -1,4 +1,15 @@
-import { Body, Controller, HttpStatus, Param, Post, UseFilters, UseGuards } from '@nestjs/common';
+import {
+    BadRequestException,
+    Body,
+    Controller,
+    Get,
+    Header,
+    HttpStatus,
+    Param,
+    Post,
+    UseFilters,
+    UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { Endpoint } from '@common/decorators/base-endpoint';
@@ -39,6 +50,38 @@ import { MetadataService } from './metadata.service';
 @Controller(METADATA_CONTROLLER)
 export class MetadataController {
     constructor(private readonly metadataService: MetadataService) {}
+
+    @Get('user/:userId/aexva-native-links')
+    @Header('Cache-Control', 'private, no-store')
+    @Roles(ROLE.ADMIN)
+    async getNativeLinks(@Param() params: GetUserMetadataParamDto) {
+        return {
+            response: {
+                enabled: await this.metadataService.getNativeLinksEnabled(BigInt(params.userId)),
+            },
+        };
+    }
+
+    @Post('user/:userId/aexva-native-links')
+    @Roles(ROLE.ADMIN)
+    async setNativeLinks(@Param() params: GetUserMetadataParamDto, @Body() body: unknown) {
+        if (
+            !body ||
+            typeof body !== 'object' ||
+            typeof (body as Record<string, unknown>).enabled !== 'boolean'
+        ) {
+            throw new BadRequestException('enabled must be a boolean');
+        }
+        const enabled = (body as { enabled: boolean }).enabled;
+        return {
+            response: {
+                enabled: await this.metadataService.setNativeLinksEnabled(
+                    BigInt(params.userId),
+                    enabled,
+                ),
+            },
+        };
+    }
 
     @Endpoint({
         command: GetUserMetadataCommand,

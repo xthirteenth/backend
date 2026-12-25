@@ -1,6 +1,15 @@
 import { Response } from 'express';
 
-import { Controller, Get, Headers, HttpStatus, Param, Res, UseFilters } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Header,
+    Headers,
+    HttpStatus,
+    Param,
+    Res,
+    UseFilters,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
 import { Endpoint } from '@common/decorators/base-endpoint';
@@ -35,6 +44,7 @@ export class SubscriptionController {
         httpCode: HttpStatus.OK,
         type: GetSubscriptionInfoResponseDto,
     })
+    @Header('Cache-Control', 'private, no-store')
     async getSubscriptionInfoByShortUuid(
         @Param() param: GetSubscriptionInfoParamDto,
     ): Promise<GetSubscriptionInfoResponseDto> {

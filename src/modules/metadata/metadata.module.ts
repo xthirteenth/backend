@@ -10,6 +10,7 @@ import { UserMetadataRepository } from './repositories/user-metadata.repository'
 @Module({
     imports: [CqrsModule],
     controllers: [MetadataController],
+    exports: [MetadataService],
     providers: [
         UserMetadataRepository,
         NodeMetadataRepository,

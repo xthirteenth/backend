@@ -6,6 +6,7 @@ import { ERRORS } from '@libs/contracts/constants/errors';
 
 import { GetNodeByUuidQuery } from '@modules/nodes/queries/get-node-by-uuid/get-node-by-uuid.query';
 import { GetNodeIdByUuidQuery } from '@modules/nodes/queries/get-node-id-by-uuid';
+import { nativeLinksEnabled } from '@modules/subscription/utils/native-links';
 
 import { asRecord, provisionCascade } from './aexva-cascade';
 import { NodeMetadataEntity, UserMetadataEntity } from './entities';
@@ -22,6 +23,24 @@ export class MetadataService {
         private readonly nodeMetadataRepository: NodeMetadataRepository,
         private readonly queryBus: QueryBus,
     ) {}
+
+    public async getNativeLinksEnabled(userId: bigint): Promise<boolean> {
+        const current = await this.userMetadataRepository.getByUserId(userId);
+        return nativeLinksEnabled(current?.metadata);
+    }
+
+    public async setNativeLinksEnabled(userId: bigint, enabled: boolean): Promise<boolean> {
+        const current = await this.userMetadataRepository.getByUserId(userId);
+        const metadata = asRecord(current?.metadata);
+        const aexva = asRecord(metadata.aexva);
+        await this.userMetadataRepository.upsert(
+            new UserMetadataEntity({
+                userId,
+                metadata: { ...metadata, aexva: { ...aexva, nativeLinksEnabled: enabled } },
+            }),
+        );
+        return enabled;
+    }
 
     public async getUserMetadata(userId: number): Promise<TResult<BaseMetadataResponseModel>> {
         try {

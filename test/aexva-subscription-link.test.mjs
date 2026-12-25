@@ -19,3 +19,44 @@ test('rejects credentials and query parameters in configured endpoint', () => {
     assert.throws(() => createAexvaSubscriptionLink('user@web.aexva.shop', 'token'));
     assert.throws(() => createAexvaSubscriptionLink('web.aexva.shop?key=x', 'token'));
 });
+
+const nativeSource = readFileSync(new URL('../src/modules/subscription/utils/native-links.ts', import.meta.url), 'utf8');
+const { nativeLinksEnabled, createMieruShareLink, generateMieruShareLinks } = await import(
+    'data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(nativeSource)).toString('base64')
+);
+
+test('individual protocol links are disabled by default and require a boolean opt-in', () => {
+    for (const metadata of [undefined, null, {}, {aexva:{}}, {aexva:{nativeLinksEnabled:false}}, {aexva:{nativeLinksEnabled:'true'}}]) {
+        assert.equal(nativeLinksEnabled(metadata), false);
+    }
+    assert.equal(nativeLinksEnabled({aexva:{nativeLinksEnabled:true}}), true);
+});
+
+test('native Mieru share URL follows upstream simple format and handles IPv6 and escaping', () => {
+    const link = createMieruShareLink('42','a:b@c','2001:db8::1',443,'UDP','DE - cascade RU');
+    const url = new URL(link);
+    assert.equal(url.protocol, 'mierus:');
+    assert.equal(decodeURIComponent(url.username), '42');
+    assert.equal(decodeURIComponent(url.password), 'a:b@c');
+    assert.equal(url.hostname, '[2001:db8::1]');
+    assert.equal(url.searchParams.get('profile'), 'DE - cascade RU');
+    assert.equal(url.searchParams.get('port'), '443');
+    assert.equal(url.searchParams.get('protocol'), 'UDP');
+    assert.equal(createMieruShareLink('42','p','bad@host',443,'TCP','name'), null);
+});
+
+test('Mieru export only includes visible permitted hosts, deduplicates and distinguishes cascade', () => {
+    const direct = {nodeUuid:'de',nodeName:'Germany',address:'exit.example',port:443,protocol:'TCP'};
+    const cascade = {...direct,entryCountryCode:'RU',address:'entry.example',port:8443};
+    const hosts = [{uuid:'visible',mieruServers:[direct,cascade]}, {uuid:'duplicate',mieruServers:[direct]},
+        {uuid:'hidden',mieruServers:[{...direct,nodeUuid:'hidden'}]}, {uuid:'disabled',mieruServers:[{...direct,nodeUuid:'disabled'}]},
+        {uuid:'excluded',mieruServers:[{...direct,nodeUuid:'excluded'}]}];
+    const resolved = hosts.map(host => ({
+        finalRemark:host.uuid, metadata:{uuid:host.uuid,isHidden:host.uuid==='hidden',isDisabled:host.uuid==='disabled',
+            excludeFromSubscriptionTypes:host.uuid==='excluded'?['MIHOMO']:[]}
+    }));
+    const links = generateMieruShareLinks(hosts,resolved,'42','password');
+    assert.equal(links.length,2);
+    assert.equal(new URL(links[0]).hostname,'exit.example');
+    assert.equal(new URL(links[1]).hostname,'entry.example');
+});

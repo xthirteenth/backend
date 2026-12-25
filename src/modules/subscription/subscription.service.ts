@@ -25,6 +25,7 @@ import { GetCachedTemplateNameQuery } from '@modules/external-squads/queries/get
 import { CreateWithAdvisoryLockCommand } from '@modules/hwid-user-devices/commands/create-with-advisory-lock';
 import { HwidUserDeviceEntity } from '@modules/hwid-user-devices/entities/hwid-user-device.entity';
 import { CheckHwidExistsQuery } from '@modules/hwid-user-devices/queries/check-hwid-exists/check-hwid-exists.query';
+import { MetadataService } from '@modules/metadata/metadata.service';
 import type { ISRRContext } from '@modules/subscription-response-rules/interfaces';
 import { ResponseRulesMatcherService } from '@modules/subscription-response-rules/services/response-rules-matcher.service';
 import { SubscriptionSettingsEntity } from '@modules/subscription-settings/entities/subscription-settings.entity';
@@ -42,6 +43,7 @@ import { GetUsersWithPaginationQuery } from '@modules/users/queries/get-users-wi
 
 import { UsersQueuesService } from '@queue/_users/users-queues.service';
 
+import { HostWithRawInbound } from '../hosts/entities/host-with-inbound-tag.entity';
 import { GetHostsForUserQuery } from '../hosts/queries/get-hosts-for-user';
 import { GetSubscriptionsQueryDto } from './dto';
 import {
@@ -59,6 +61,7 @@ import {
 } from './models';
 import { GetSubpageConfigResponseModel } from './models/get-subpage-config.response.model';
 import { getSubscriptionRefillDate, getSubscriptionUserInfo } from './utils/get-user-info.headers';
+import { generateMieruShareLinks, nativeVisibleHosts } from './utils/native-links';
 
 @Injectable()
 export class SubscriptionService {
@@ -75,6 +78,7 @@ export class SubscriptionService {
         private readonly xrayGeneratorService: XrayGeneratorService,
         private readonly usersQueuesService: UsersQueuesService,
         private readonly srrMatcher: ResponseRulesMatcherService,
+        private readonly metadataService: MetadataService,
     ) {
         this.subPublicDomain = this.configService.getOrThrow('SUB_PUBLIC_DOMAIN');
     }
@@ -432,11 +436,20 @@ export class SubscriptionService {
                 };
             }
 
-            // Public summary deliberately contains no bearer token or raw engine credentials.
+            // Optional share keys are issued only with explicit per-user permission.
+            // Raw keys cannot enforce HWID, so never export them with HWID enabled.
+            const nativeLinks = await this.getOptionalNativeLinks(
+                user,
+                subscriptionSettings,
+                hosts.response,
+                resolved,
+            );
+
             return {
                 schema_version: 1,
                 subscription_id: createHash('sha256').update(shortUuid).digest('hex'),
                 expires_at: user.expireAt.toISOString(),
+                ...(nativeLinks.length > 0 ? { native_links: nativeLinks } : {}),
                 servers: Array.from(
                     servers.values(),
                     ({ id, name, country_code, engine_profile_id, entry_country_code }) => ({
@@ -630,13 +643,88 @@ export class SubscriptionService {
                 return fail(ERRORS.USER_NOT_FOUND);
             }
 
-            // Ordinary subscription responses only distribute the AEXVA link.
-            // Raw protocol configurations remain available via protected diagnostic APIs.
-            return ok(await this.getUserInfo(userEntity, [], {}));
+            let links: string[] = [];
+            if (
+                this.canExportNativeKeys(userEntity) &&
+                (await this.hasNativeLinksPermission(userEntity.id))
+            ) {
+                let settings =
+                    params.overrides?.subscriptionSettings ??
+                    params.subscriptionSettingsRaw ??
+                    (await this.queryBus.execute(new GetCachedSubscriptionSettingsQuery()));
+                let hostsOverrides = params.overrides?.hostsOverrides;
+                if (settings && userEntity.externalSquadUuid && !params.overrides) {
+                    const patched = await this.applyMaybeExternalSquadOverrides(
+                        settings,
+                        userEntity.externalSquadUuid,
+                    );
+                    settings = patched.subscriptionSettings;
+                    hostsOverrides = patched.hostsOverrides;
+                }
+                if (settings && !settings.hwidSettings.enabled) {
+                    const hosts = await this.queryBus.execute(
+                        new GetHostsForUserQuery(userEntity.id, false, false),
+                    );
+                    if (hosts.isOk) {
+                        const resolved = await this.resolveProxyConfigService.resolveProxyConfig({
+                            subscriptionSettings: settings,
+                            hosts: hosts.response,
+                            user: userEntity,
+                            hostsOverrides,
+                        });
+                        links = await this.getOptionalNativeLinks(
+                            userEntity,
+                            settings,
+                            hosts.response,
+                            resolved,
+                        );
+                    }
+                }
+            }
+            return ok(await this.getUserInfo(userEntity, links, {}));
         } catch (error) {
             this.logger.error(`Error getting subscription info: ${error}`);
             return fail(ERRORS.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private async hasNativeLinksPermission(userId: bigint): Promise<boolean> {
+        try {
+            return await this.metadataService.getNativeLinksEnabled(userId);
+        } catch {
+            // Metadata errors must not grant access or break ordinary AEXVA subscriptions.
+            return false;
+        }
+    }
+
+    private canExportNativeKeys(user: UserEntity): boolean {
+        return (
+            user.status === USERS_STATUS.ACTIVE &&
+            user.expireAt.getTime() > Date.now() &&
+            (user.trafficLimitBytes <= 0n ||
+                user.userTraffic.usedTrafficBytes < user.trafficLimitBytes)
+        );
+    }
+
+    private async getOptionalNativeLinks(
+        user: UserEntity,
+        settings: SubscriptionSettingsEntity,
+        hosts: HostWithRawInbound[],
+        resolved: ResolvedProxyConfig[],
+    ): Promise<string[]> {
+        if (
+            !this.canExportNativeKeys(user) ||
+            settings.hwidSettings.enabled ||
+            !(await this.hasNativeLinksPermission(user.id))
+        )
+            return [];
+        const visible = nativeVisibleHosts(resolved);
+        return [
+            ...new Set([
+                ...this.xrayGeneratorService.generateLinks(visible, false),
+                ...generateMieruShareLinks(hosts, visible, user.id.toString(), user.vlessUuid),
+            ]),
+        ];
     }
 
     private async getUserInfo(

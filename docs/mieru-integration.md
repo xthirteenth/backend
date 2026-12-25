@@ -35,3 +35,22 @@ The integration branch CI builds the pinned AEXVA frontend and packages it in th
 ## AEXVA-only subscription distribution
 
 Public links use `aexva://import/v1/<base64url(HTTPS subscription endpoint)>`. The original `SUB_PUBLIC_DOMAIN` remains the internal API location (including any path prefix). Base64url is encoding, not encryption; the entire link is a bearer credential. Ordinary user and webhook responses keep the existing `subscriptionUrl` field, now using the AEXVA scheme. Public legacy configuration endpoints are refused. The public info endpoint retains metadata but no raw proxy links; authenticated administrative diagnostics remain available. No database migration is needed. The X-AEXVA-Client header selects our API, not cryptographic client authentication.
+
+## Optional individual protocol links
+
+In the administrator panel open the user card and switch on **Allow individual protocol links**.
+The setting is stored as the boolean `aexva.nativeLinksEnabled` in user metadata; missing or false
+means AEXVA-only. No schema migration is required. The normal subscription info response keeps
+its AEXVA URL and conditionally fills its existing `links` array. The AEXVA mobile response
+conditionally includes `native_links`; the app refreshes the subscription before copying.
+The legacy generic subscription routes stay disabled.
+
+Export includes visible, enabled, assigned hosts and the existing VLESS, Trojan, Shadowsocks,
+Hysteria2 generators plus the upstream-compatible Mieru simple share format `mierus://` (direct
+and cascade). Protocol links respect the applicable host exclusions and user status, expiration,
+traffic limit, and effective HWID settings. The public subscription info route uses the regular
+subscription settings and external squad overrides; the mobile request additionally uses its
+matched response rules. Raw exported keys cannot enforce HWID, so native export is suppressed
+whenever effective HWID restrictions are enabled. Disabling export stops future issuance but
+does not revoke already copied protocol credentials; rotate the underlying credentials if
+revocation is necessary.
