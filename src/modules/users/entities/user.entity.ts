@@ -4,6 +4,7 @@ import { BaseUserEntity } from './base-users.entity';
 import { UserTrafficEntity } from './user-traffic.entity';
 
 interface IActiveInternalSquads {
+    nativeLinksEnabled?: boolean;
     activeInternalSquads?: Omit<
         InternalSquadEntity,
         'createdAt' | 'tags' | 'updatedAt' | 'viewPosition'
@@ -11,6 +12,7 @@ interface IActiveInternalSquads {
 }
 
 export class UserEntity extends BaseUserEntity {
+    public readonly nativeLinksEnabled: boolean;
     public readonly activeInternalSquads: Omit<
         InternalSquadEntity,
         'createdAt' | 'tags' | 'updatedAt' | 'viewPosition'
@@ -31,6 +33,7 @@ export class UserEntity extends BaseUserEntity {
         });
 
         this.activeInternalSquads = user.activeInternalSquads ?? [];
+        this.nativeLinksEnabled = user.nativeLinksEnabled === true;
 
         return this;
     }

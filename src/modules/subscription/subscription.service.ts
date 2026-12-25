@@ -9,7 +9,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { TypedConfigService } from '@common/config/app-config';
 import { fail, ok, TResult } from '@common/types';
-import { createAexvaSubscriptionLink } from '@common/utils/aexva-subscription-link';
+import { createPublicSubscriptionLink } from '@common/utils/aexva-subscription-link';
 import { prettyBytesUtil } from '@common/utils/bytes/pretty-bytes.util';
 import { hasContent } from '@common/utils/convert-type';
 import { HwidHeaders } from '@common/utils/extract-hwid-headers';
@@ -751,7 +751,11 @@ export class SubscriptionService {
             },
             links,
             ssConfLinks,
-            subscriptionUrl: this.resolveSubscriptionUrl(user.shortUuid),
+            subscriptionUrl: createPublicSubscriptionLink(
+                this.subPublicDomain,
+                user.shortUuid,
+                await this.hasNativeLinksPermission(user.id),
+            ),
         });
     }
 
@@ -1095,10 +1099,6 @@ export class SubscriptionService {
 
             return;
         }
-    }
-
-    private resolveSubscriptionUrl(shortUuid: string): string {
-        return createAexvaSubscriptionLink(this.subPublicDomain, shortUuid);
     }
 
     private async updateAndReportSubscriptionRequest(args: ISubscriptionRequest): Promise<void> {

@@ -32,6 +32,7 @@ import {
     GetSubscriptionInfoResponseDto,
 } from '../dto';
 import { SubscriptionService } from '../subscription.service';
+import { renderNativeSubscriptionPage } from '../utils/native-subscription-page';
 
 @ApiTags(CONTROLLERS_INFO.SUBSCRIPTION.tag)
 @UseFilters(HttpExceptionFilter)
@@ -68,11 +69,35 @@ export class SubscriptionController {
         @Param() param: GetSubscriptionByShortUuidParamDto,
         @Res() response: Response,
         @Headers('x-aexva-client') aexvaClient?: string,
+        @Headers('accept') accept?: string,
     ): Promise<Response> {
         response.set('Cache-Control', 'private, no-store');
         response.vary('X-AEXVA-Client');
+        response.vary('Accept');
         if (aexvaClient !== '1') {
-            return response.status(404).json({ error: 'Subscription unavailable' });
+            const result = await this.subscriptionService.getSubscriptionInfo({
+                searchBy: { uniqueField: param.shortUuid, uniqueFieldKey: 'shortUuid' },
+                authenticated: false,
+            });
+            if (!result.isOk || !result.response.subscriptionUrl.startsWith('https://')) {
+                return response.status(404).json({ error: 'Subscription unavailable' });
+            }
+            const { subscriptionUrl, links } = result.response;
+            if (accept?.includes('text/html')) {
+                const aexvaLink = `aexva://import/v1/${Buffer.from(subscriptionUrl).toString('base64url')}`;
+                response.set('Referrer-Policy', 'no-referrer');
+                response.set(
+                    'Content-Security-Policy',
+                    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                );
+                return response.type('html').send(renderNativeSubscriptionPage(links, aexvaLink));
+            }
+            if (!links.length) {
+                return response.status(404).json({ error: 'Subscription unavailable' });
+            }
+            return response
+                .type('text/plain')
+                .send(Buffer.from(links.join('\n')).toString('base64'));
         }
         const result = await this.subscriptionService.getAexvaMobileSubscription(
             srrContext,

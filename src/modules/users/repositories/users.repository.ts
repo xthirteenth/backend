@@ -61,6 +61,13 @@ const USERS_FILTER_COLUMN_MAP = {
     nodeName: null,
 } as const;
 
+// Only select the flag, never expose arbitrary user metadata through user DTOs.
+const NATIVE_LINKS_ENABLED = sql<boolean>`exists (
+    select 1 from user_meta
+    where user_meta.user_id = users.id
+      and user_meta.metadata #> '{aexva,nativeLinksEnabled}' = 'true'::jsonb
+)`.as('nativeLinksEnabled');
+
 const NUMERIC_FILTER_IDS = new Set(['hwidDeviceLimit', 'trafficLimitBytes']);
 
 type AllowedUsersFilterId = keyof typeof USERS_FILTER_COLUMN_MAP;
@@ -207,7 +214,10 @@ export class UsersRepository {
         filterModes,
         sorting,
     }: GetUsersQueryDto): Promise<[UserEntity[], number]> {
-        let qb = this.baseUsersQb.selectAll().select((eb) => this.includeActiveInternalSquads(eb));
+        let qb = this.baseUsersQb
+            .selectAll()
+            .select(NATIVE_LINKS_ENABLED)
+            .select((eb) => this.includeActiveInternalSquads(eb));
 
         if (filters?.length) {
             qb = this.applyUsersFilters(qb, filters, filterModes);
@@ -258,7 +268,10 @@ export class UsersRepository {
             externalSquadUuid,
         } = dto;
 
-        let qb = this.baseUsersQb.selectAll().select((eb) => this.includeActiveInternalSquads(eb));
+        let qb = this.baseUsersQb
+            .selectAll()
+            .select(NATIVE_LINKS_ENABLED)
+            .select((eb) => this.includeActiveInternalSquads(eb));
 
         if (cursor) {
             qb = qb.where('users.id', '>', BigInt(cursor));
@@ -438,6 +451,7 @@ export class UsersRepository {
                 .selectFrom('users')
                 .innerJoin('userTraffic', 'userTraffic.id', 'users.id')
                 .selectAll()
+                .select(NATIVE_LINKS_ENABLED)
                 .select((eb) => this.includeActiveInternalSquads(eb))
                 .offset(start)
                 .limit(size)
@@ -497,6 +511,7 @@ export class UsersRepository {
             .selectFrom('users')
             .innerJoin('userTraffic', 'userTraffic.id', 'users.id')
             .selectAll()
+            .select(NATIVE_LINKS_ENABLED)
             .$if(includeOptions.activeInternalSquads, (qb) =>
                 qb.select((eb) => this.includeActiveInternalSquads(eb)),
             )
@@ -1037,6 +1052,7 @@ export class UsersRepository {
             .selectFrom('users')
             .innerJoin('userTraffic', 'userTraffic.id', 'users.id')
             .selectAll()
+            .select(NATIVE_LINKS_ENABLED)
             .where(
                 'users.id',
                 'in',
@@ -1334,6 +1350,7 @@ export class UsersRepository {
             .selectFrom('users')
             .innerJoin('userTraffic', 'userTraffic.id', 'users.id')
             .selectAll()
+            .select(NATIVE_LINKS_ENABLED)
             .where('status', '=', 'ACTIVE')
             .where('userTraffic.firstConnectedAt', 'is', null)
             .where('userTraffic.onlineAt', 'is', null)
