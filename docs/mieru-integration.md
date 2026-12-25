@@ -1,6 +1,6 @@
 # AEXVA Mieru integration
 
-Mieru is emitted as a native `type: mieru` proxy in the Mihomo subscription (`MIHOMO` response type). It is deliberately not appended to Xray Base64, Clash, Stash, or sing-box output: those formats/clients do not consistently support Mieru. Mihomo supports the native Mieru proxy fields.
+The Mieru integration provides the AEXVA mobile manifest and engine profile, plus an optional upstream-compatible `mierus://` share link. The existing Mihomo generator also supports native `type: mieru` entries; its legacy client-specific public routes are not enabled.
 
 A node is included only when its Node Metadata contains an enabled `aexva.mieru` object. The configured port and protocol must match `MIERU_PORT` and `MIERU_PROTOCOL` on that node. The optional `address` overrides the node's public `address` field.
 
@@ -25,7 +25,7 @@ Use the existing Node Metadata upsert API for the target node. Preserve any unre
 
 The generated Mihomo proxy uses the numeric Remnawave user ID as the Mieru username and the user's VLESS UUID as the Mieru password. This matches the values the Node integration sends to Mita. `transport` is set to the configured `TCP` or `UDP` listener protocol and `udp` is enabled for UDP associate support.
 
-Mieru proxies are appended only for nodes attached to hosts that survived normal subscription filtering. Disabled nodes, disabled Mieru metadata, invalid ports, and unsupported protocols are skipped. The Mieru proxy is included only in Mihomo output, and only when the corresponding host is not excluded from the `MIHOMO` response type. Stash output intentionally omits Mieru.
+Mieru proxies are appended only for nodes attached to hosts that survived normal subscription filtering. Disabled nodes, disabled Mieru metadata, invalid ports, and unsupported protocols are skipped. The legacy Mihomo generator includes Mieru only when the corresponding host is not excluded from the `MIHOMO` response type. Stash output intentionally omits Mieru. The AEXVA manifest and optional native links follow their own visibility and permission checks.
 
 ## AEXVA images
 
@@ -34,16 +34,18 @@ The integration branch CI builds the pinned AEXVA frontend and packages it in th
 
 ## AEXVA-only subscription distribution
 
-Public links use `aexva://import/v1/<base64url(HTTPS subscription endpoint)>`. The original `SUB_PUBLIC_DOMAIN` remains the internal API location (including any path prefix). Base64url is encoding, not encryption; the entire link is a bearer credential. Ordinary user and webhook responses keep the existing `subscriptionUrl` field, now using the AEXVA scheme. Public legacy configuration endpoints are refused. The public info endpoint retains metadata but no raw proxy links; authenticated administrative diagnostics remain available. No database migration is needed. The X-AEXVA-Client header selects our API, not cryptographic client authentication.
+With native exports disabled, public links use `aexva://import/v1/<base64url(HTTPS subscription endpoint)>`. The original `SUB_PUBLIC_DOMAIN` remains the internal API location (including any path prefix). Base64url is encoding, not encryption; the entire link is a bearer credential. User and webhook responses keep the existing `subscriptionUrl` field, selecting AEXVA or HTTPS based on explicit native export permission. With permission off, browser/raw subscription requests are refused and the public info endpoint retains metadata without raw proxy links. Authenticated administrative diagnostics remain available. No database migration is needed. The X-AEXVA-Client header selects our API, not cryptographic client authentication.
 
 ## Optional individual protocol links
 
 In the administrator panel open the user card and switch on **Allow individual protocol links**.
 The setting is stored as the boolean `aexva.nativeLinksEnabled` in user metadata; missing or false
-means AEXVA-only. No schema migration is required. The normal subscription info response keeps
-its AEXVA URL and conditionally fills its existing `links` array. The AEXVA mobile response
-conditionally includes `native_links`; the app refreshes the subscription before copying.
-The legacy generic subscription routes stay disabled.
+means AEXVA-only. No schema migration is required. With permission on, the normal user and subscription info
+responses return an HTTPS subscription URL. Browsers receive the built-in subscription page;
+non-browser requests receive the base64 list of native protocol URLs when available. The
+AEXVA mobile response conditionally includes `native_links`; the app refreshes the
+subscription before copying. Old client-specific subscription routes remain disabled.
+The AEXVA import link and mobile API continue to work in both modes.
 
 Export includes visible, enabled, assigned hosts and the existing VLESS, Trojan, Shadowsocks,
 Hysteria2 generators plus the upstream-compatible Mieru simple share format `mierus://` (direct
@@ -54,3 +56,5 @@ matched response rules. Raw exported keys cannot enforce HWID, so native export 
 whenever effective HWID restrictions are enabled. Disabling export stops future issuance but
 does not revoke already copied protocol credentials; rotate the underlying credentials if
 revocation is necessary.
+
+See [DEV protocol baseline](dev-protocol-smoke.md) for the verified Mieru, VLESS REALITY and VLESS XHTTP profile and test procedure.
