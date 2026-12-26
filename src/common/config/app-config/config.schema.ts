@@ -63,6 +63,7 @@ export const configSchema = z
         METRICS_PASS: z.string().min(1),
         SUB_PUBLIC_DOMAIN: z.string(),
         AEXVA_COMMERCE_PAGE_ENABLED: booleanString('false'),
+        AEXVA_LEGACY_CLIENT_FORMATS_ENABLED: booleanString('false'),
         WEBHOOK_ENABLED: booleanString('false'),
         WEBHOOK_URL: z.string().optional(),
         WEBHOOK_SECRET_HEADER: z.string().optional(),

@@ -20,6 +20,7 @@ import { PublicHttpExceptionFilter } from '@common/exception/public-http-excepti
 import { errorHandler } from '@common/helpers/error-handler.helper';
 import {
     canShowConnectionPage,
+    canUseLegacyClientFormats,
     createAexvaSubscriptionLink,
     createHttpsSubscriptionLink,
 } from '@common/utils/aexva-subscription-link';
@@ -31,12 +32,15 @@ import {
 import { GetSubscriptionInfoByShortUuidCommand } from '@libs/contracts/commands';
 
 import type { ISRRContext } from '@modules/subscription-response-rules/interfaces';
+import { ResponseRulesEncryptionService } from '@modules/subscription-response-rules/services/response-rules-encryption.service';
 
 import {
+    GetSubscriptionByShortUuidByClientTypeParamDto,
     GetSubscriptionByShortUuidParamDto,
     GetSubscriptionInfoParamDto,
     GetSubscriptionInfoResponseDto,
 } from '../dto';
+import { SubscriptionNotFoundResponse, SubscriptionRawResponse } from '../models';
 import { SubscriptionService } from '../subscription.service';
 import { renderNativeSubscriptionPage } from '../utils/native-subscription-page';
 
@@ -47,7 +51,35 @@ export class SubscriptionController {
     constructor(
         private readonly subscriptionService: SubscriptionService,
         private readonly configService: TypedConfigService,
+        private readonly responseRulesEncryptionService: ResponseRulesEncryptionService,
     ) {}
+
+    private async legacyResponse(
+        response: Response,
+        srrContext: ISRRContext,
+        shortUuid: string,
+    ): Promise<Response> {
+        const result = await this.subscriptionService.getSubscriptionByShortUuid(
+            srrContext,
+            shortUuid,
+        );
+        if (result instanceof SubscriptionNotFoundResponse) {
+            return response.status(404).send(result);
+        }
+        if (result instanceof SubscriptionRawResponse) {
+            return response.status(200).send(result);
+        }
+        let body = result.body;
+        let contentType = result.contentType;
+        if (srrContext.encryption) {
+            body = await this.responseRulesEncryptionService.encrypt(body, srrContext.encryption);
+            contentType = 'text/plain';
+        }
+        response.set({ ...result.headers, ...srrContext.headersToApply });
+        response.set('Cache-Control', 'private, no-store');
+        response.vary('User-Agent');
+        return response.type(contentType).send(body);
+    }
 
     @Endpoint({
         command: GetSubscriptionInfoByShortUuidCommand,
@@ -154,6 +186,15 @@ export class SubscriptionController {
                 });
                 return response.type('html').send(html);
             }
+            if (
+                canUseLegacyClientFormats(
+                    this.configService.getOrThrow('AEXVA_LEGACY_CLIENT_FORMATS_ENABLED'),
+                    subscriptionUrl,
+                    canShowConnectionPage(user),
+                )
+            ) {
+                return this.legacyResponse(response, srrContext, param.shortUuid);
+            }
             if (!nativeEnabled || !links.length) {
                 return response.status(404).json({ error: 'Subscription unavailable' });
             }
@@ -191,11 +232,32 @@ export class SubscriptionController {
             : response.status(404).json({ error: 'Profile unavailable' });
     }
 
-    // Explicitly refuse old client-specific subscription formats.
+    // Old client formats are available only for explicitly opted-in accounts.
     @UseFilters(PublicHttpExceptionFilter)
     @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid' + '/:clientType'])
-    async getSubscriptionByClientType(@Res() response: Response): Promise<Response> {
+    async getSubscriptionByClientType(
+        @GetSrrContext() srrContext: ISRRContext,
+        @Param() param: GetSubscriptionByShortUuidByClientTypeParamDto,
+        @Res() response: Response,
+    ): Promise<Response> {
         response.set('Cache-Control', 'private, no-store');
-        return response.status(404).json({ error: 'Subscription unavailable' });
+        if (!this.configService.getOrThrow('AEXVA_LEGACY_CLIENT_FORMATS_ENABLED')) {
+            return response.status(404).json({ error: 'Subscription unavailable' });
+        }
+        const result = await this.subscriptionService.getSubscriptionInfo({
+            searchBy: { uniqueField: param.shortUuid, uniqueFieldKey: 'shortUuid' },
+            authenticated: false,
+        });
+        if (
+            !result.isOk ||
+            !canUseLegacyClientFormats(
+                true,
+                result.response.subscriptionUrl,
+                canShowConnectionPage(result.response.user),
+            )
+        ) {
+            return response.status(404).json({ error: 'Subscription unavailable' });
+        }
+        return this.legacyResponse(response, srrContext, param.shortUuid);
     }
 }

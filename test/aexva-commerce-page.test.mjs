@@ -103,3 +103,17 @@ test('subscription page presents metadata without exposing denied connection lin
     const appOnly = renderNativeSubscriptionPage([], 'aexva://import/v1/test', false, details);
     assert.doesNotMatch(appOnly, /Другие VPN-клиенты|Нет доступных отдельных протоколов/);
 });
+
+test('legacy client compatibility requires explicit opt-in and active subscription', async () => {
+    const { canUseLegacyClientFormats } = await importSource(
+        '../src/common/utils/aexva-subscription-link.ts',
+    );
+    for (const enabled of [true, false]) {
+        for (const native of [true, false]) {
+            for (const active of [true, false]) {
+                const url = native ? 'https://example.invalid/sub/demo' : 'aexva://import/v1/demo';
+                assert.equal(canUseLegacyClientFormats(enabled, url, active), enabled && native && active);
+            }
+        }
+    }
+});

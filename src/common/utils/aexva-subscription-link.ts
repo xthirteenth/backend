@@ -63,3 +63,12 @@ export function canShowConnectionPage(user: {
         return false;
     }
 }
+
+/** Legacy formats are opt-in per deployment and per user, never by browser delivery mode. */
+export function canUseLegacyClientFormats(
+    enabled: boolean,
+    nativeSubscriptionUrl: string,
+    canConnect: boolean,
+): boolean {
+    return enabled && canConnect && nativeSubscriptionUrl.startsWith('https://');
+}
