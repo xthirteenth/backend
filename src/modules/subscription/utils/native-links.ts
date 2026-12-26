@@ -14,8 +14,16 @@ export function nativeLinksEnabled(metadata: unknown): boolean {
     );
 }
 
-export function nativeVisibleHosts(resolved: ResolvedProxyConfig[]): ResolvedProxyConfig[] {
-    return resolved.filter((host) => !host.metadata.isDisabled && !host.metadata.isHidden);
+export function nativeVisibleHosts(
+    resolved: ResolvedProxyConfig[],
+    permittedHostUuids?: ReadonlySet<string>,
+): ResolvedProxyConfig[] {
+    return resolved.filter(
+        (host) =>
+            !host.metadata.isDisabled &&
+            !host.metadata.isHidden &&
+            (!permittedHostUuids || permittedHostUuids.has(host.metadata.uuid)),
+    );
 }
 
 /** Upstream Mieru simple share URL (not a fabricated mieru:// URI). */

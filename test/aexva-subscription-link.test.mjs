@@ -32,6 +32,7 @@ const nativeSource = readFileSync(
 );
 const {
     nativeLinksEnabled,
+    nativeVisibleHosts,
     createMieruShareLink,
     generateMieruShareLinks,
     generateNaiveShareLinks,
@@ -177,4 +178,11 @@ test('Naive cumulative sample retries and regressions are safe', async () => {
     ]);
     assert.throws(() => calculateNaiveUsage(next, first));
     assert.throws(() => calculateNaiveUsage(first, []));
+});
+
+test('Native export never exposes synthetic empty-host remarks', () => {
+    const real = { metadata: { uuid: 'permitted', isDisabled: false, isHidden: false } };
+    const fallback = { metadata: { uuid: 'synthetic', isDisabled: false, isHidden: false } };
+    assert.deepEqual(nativeVisibleHosts([real, fallback], new Set(['permitted'])), [real]);
+    assert.deepEqual(nativeVisibleHosts([fallback], new Set()), []);
 });

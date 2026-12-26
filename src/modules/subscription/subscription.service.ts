@@ -722,7 +722,8 @@ export class SubscriptionService {
             !(await this.hasNativeLinksPermission(user.id))
         )
             return [];
-        const visible = nativeVisibleHosts(resolved);
+        // Fallback remarks use synthetic VLESS endpoints. They are not real share keys.
+        const visible = nativeVisibleHosts(resolved, new Set(hosts.map((host) => host.uuid)));
         return [
             ...new Set([
                 ...this.xrayGeneratorService.generateLinks(visible, false),
