@@ -4,6 +4,7 @@ import { isNonEmptyObject, parseIntRangeUtil } from '@common/utils';
 import { FINGERPRINTS } from '@libs/contracts/constants';
 
 import { SubscriptionTemplateService } from '@modules/subscription-template/subscription-template.service';
+import type { NativeSingBoxOutbound } from '@modules/subscription/utils/native-links';
 
 import { applyHostMapper } from '../host-mapper';
 import { ResolvedProxyConfig } from '../resolve-proxy/interfaces';
@@ -30,7 +31,8 @@ interface OutboundConfig {
     server_ports?: string[];
     tag: string;
     tls?: TlsConfig;
-    transport?: TransportConfig;
+    transport?: TransportConfig | 'TCP' | 'UDP';
+    username?: string;
     type: string;
     up_mbps?: number;
     uuid?: string;
@@ -101,7 +103,14 @@ interface Hysteria2FinalMask {
 }
 
 const UNSUPPORTED_TRANSPORTS = new Set(['kcp', 'xhttp']);
-const PROXY_PROTOCOL_TYPES = new Set(['hysteria2', 'shadowsocks', 'trojan', 'vless']);
+const PROXY_PROTOCOL_TYPES = new Set([
+    'hysteria2',
+    'shadowsocks',
+    'trojan',
+    'vless',
+    'mieru',
+    'naive',
+]);
 const SELECTOR_TYPES = new Set([...PROXY_PROTOCOL_TYPES, 'urltest']);
 const MULTIPLEX_PROTOCOLS = new Set(['h2mux', 'smux', 'yamux']);
 const DURATION_REGEX = /^\d+(\.\d+)?(ns|us|µs|ms|s|m|h)$/;
@@ -115,6 +124,7 @@ export class SingBoxGeneratorService {
     public async generateConfig(
         hosts: ResolvedProxyConfig[],
         overrideTemplateName?: string,
+        nativeOutbounds: NativeSingBoxOutbound[] = [],
     ): Promise<string> {
         try {
             const template = (await this.subscriptionTemplateService.getCachedTemplateByType(
@@ -134,6 +144,18 @@ export class SingBoxGeneratorService {
                 userOutbounds.push(outbound);
             }
 
+            const tags = new Set(
+                [...(template.outbounds as OutboundConfig[]), ...userOutbounds].map(
+                    (outbound) => outbound.tag,
+                ),
+            );
+            for (const outbound of nativeOutbounds) {
+                let tag = outbound.tag;
+                let suffix = 2;
+                while (tags.has(tag)) tag = `${outbound.tag} (${suffix++})`;
+                tags.add(tag);
+                userOutbounds.push({ ...outbound, tag });
+            }
             return this.renderConfig(template, userOutbounds);
         } catch (error) {
             this.logger.error(`Error generating sing-box config: ${error}`);

@@ -294,6 +294,9 @@ export class SubscriptionService {
                     ? _.shuffle(hosts.response)
                     : hosts.response,
                 hostsOverrides,
+                allowNativeClientProtocols:
+                    this.canExportNativeKeys(user.response) &&
+                    (await this.hasNativeLinksPermission(user.response.id)),
             });
 
             return new SubscriptionWithConfigResponse({

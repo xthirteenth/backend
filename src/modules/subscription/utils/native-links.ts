@@ -58,13 +58,15 @@ export function generateMieruShareLinks(
     resolved: ResolvedProxyConfig[],
     username: string,
     password: string,
+    target?: 'SINGBOX' | 'XRAY_BASE64',
 ): string[] {
     const allowed = new Map(
         nativeVisibleHosts(resolved)
-            .filter(
-                (host) =>
-                    !host.metadata.excludeFromSubscriptionTypes.includes('MIHOMO') &&
-                    !host.metadata.excludeFromSubscriptionTypes.includes('SINGBOX'),
+            .filter((host) =>
+                target
+                    ? !host.metadata.excludeFromSubscriptionTypes.includes(target)
+                    : !host.metadata.excludeFromSubscriptionTypes.includes('MIHOMO') &&
+                      !host.metadata.excludeFromSubscriptionTypes.includes('SINGBOX'),
             )
             .map((host) => [host.metadata.uuid, host.finalRemark]),
     );
@@ -102,12 +104,15 @@ export function generateMieruShareLinks(
 
 /** NaiveProxy URI draft uses naive+https, with the TLS endpoint hostname.
  * Never emit an IP or randomized/invalid hostname for certificate verification. */
-export function generateNaiveShareLinks(resolved: ResolvedProxyConfig[]): string[] {
+export function generateNaiveShareLinks(
+    resolved: ResolvedProxyConfig[],
+    target: 'SINGBOX' | 'XRAY_BASE64' = 'XRAY_BASE64',
+): string[] {
     const links: string[] = [];
     for (const host of nativeVisibleHosts(resolved)) {
         if (
             host.protocol !== 'naive' ||
-            host.metadata.excludeFromSubscriptionTypes.includes('XRAY_BASE64')
+            host.metadata.excludeFromSubscriptionTypes.includes(target)
         )
             continue;
         if (
@@ -126,4 +131,83 @@ export function generateNaiveShareLinks(resolved: ResolvedProxyConfig[]): string
         );
     }
     return [...new Set(links)];
+}
+
+export interface NativeSingBoxOutbound {
+    type: 'mieru' | 'naive';
+    tag: string;
+    server: string;
+    server_port: number;
+    username: string;
+    password: string;
+    transport?: 'TCP' | 'UDP';
+    tls?: { enabled: true; server_name: string };
+}
+
+export function nativeClientKind(userAgent: string): 'karing' | 'shadowrocket' | null {
+    if (/\bKaring(?:[\s/]|$)/i.test(userAgent)) return 'karing';
+    if (/\bShadowrocket(?:[\s/]|$)/i.test(userAgent)) return 'shadowrocket';
+    return null;
+}
+
+/** Convert the same validated, entitled native URI keys into Karing's outbound format. */
+export function nativeLinksToSingBox(links: string[]): NativeSingBoxOutbound[] {
+    const outbounds: NativeSingBoxOutbound[] = [];
+    for (const link of links) {
+        try {
+            const uri = new URL(link);
+            const server = uri.hostname.replace(/^\[|\]$/g, '');
+            const username = decodeURIComponent(uri.username);
+            const password = decodeURIComponent(uri.password);
+            if (uri.protocol === 'mierus:') {
+                const port = Number(uri.searchParams.get('port'));
+                const transport = uri.searchParams.get('protocol');
+                const tag = uri.searchParams.get('profile');
+                if (!tag || (transport !== 'TCP' && transport !== 'UDP')) continue;
+                if (
+                    !username ||
+                    !password ||
+                    !server ||
+                    !Number.isInteger(port) ||
+                    port < 1 ||
+                    port > 65535
+                )
+                    continue;
+                outbounds.push({
+                    type: 'mieru',
+                    tag,
+                    server,
+                    server_port: port,
+                    username,
+                    password,
+                    transport,
+                });
+            } else if (uri.protocol === 'naive+https:') {
+                const port = Number(uri.port);
+                const tag = decodeURIComponent(uri.hash.slice(1));
+                if (
+                    !tag ||
+                    !username ||
+                    !password ||
+                    !server ||
+                    !Number.isInteger(port) ||
+                    port < 1 ||
+                    port > 65535
+                )
+                    continue;
+                outbounds.push({
+                    type: 'naive',
+                    tag,
+                    server,
+                    server_port: port,
+                    username,
+                    password,
+                    tls: { enabled: true, server_name: server },
+                });
+            }
+        } catch {
+            // Invalid or unsupported share links never invalidate a user's subscription.
+        }
+    }
+    return outbounds;
 }

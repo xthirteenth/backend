@@ -201,3 +201,41 @@ test('online users are counted once across Naive and other protocol stats', asyn
         ['1', '2', '3'],
     );
 });
+
+const { nativeClientKind, nativeLinksToSingBox } = await import(
+    'data:text/javascript;base64,' +
+        Buffer.from(stripTypeScriptTypes(nativeSource)).toString('base64')
+);
+
+test('native protocol extensions are restricted to recognized clients', () => {
+    assert.equal(nativeClientKind('Karing/1.2.29'), 'karing');
+    assert.equal(nativeClientKind('Shadowrocket/2920 CFNetwork'), 'shadowrocket');
+    assert.equal(nativeClientKind('sing-box/1.13.0'), null);
+    assert.equal(nativeClientKind('curl/8.0'), null);
+    assert.equal(nativeClientKind('UnknownKaring'), null);
+});
+
+test('Karing native outbounds preserve Mieru auth and Naive TLS verification', () => {
+    const mieru = createMieruShareLink('42', 'a:b@c', '2001:db8::1', 18443, 'TCP', 'Mieru');
+    const naive = 'naive+https://42:a%3Ab%40c@node.example:18446#Naive';
+    assert.deepEqual(nativeLinksToSingBox([mieru, naive, 'invalid', 'vless://test']), [
+        {
+            type: 'mieru',
+            tag: 'Mieru',
+            server: '2001:db8::1',
+            server_port: 18443,
+            username: '42',
+            password: 'a:b@c',
+            transport: 'TCP',
+        },
+        {
+            type: 'naive',
+            tag: 'Naive',
+            server: 'node.example',
+            server_port: 18446,
+            username: '42',
+            password: 'a:b@c',
+            tls: { enabled: true, server_name: 'node.example' },
+        },
+    ]);
+});

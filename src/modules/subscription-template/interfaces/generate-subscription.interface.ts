@@ -7,6 +7,7 @@ export interface IGenerateSubscription {
     srrContext: ISRRContext;
     user: UserEntity;
     hosts: HostWithRawInbound[];
+    allowNativeClientProtocols?: boolean;
     hostsOverrides?: ExternalSquadEntity['hostOverrides'];
     fallbackOptions?: {
         showHwidMaxDeviceRemarks?: boolean;

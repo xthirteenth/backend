@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
+import {
+    generateMieruShareLinks,
+    generateNaiveShareLinks,
+    nativeClientKind,
+    nativeLinksToSingBox,
+    nativeVisibleHosts,
+} from '@modules/subscription/utils/native-links';
+
 import { SUBSCRIPTION_CONFIG_TYPES } from './constants/config-types';
 import { ClashGeneratorService } from './generators/clash.generator.service';
 import { MihomoGeneratorService } from './generators/mihomo.generator.service';
@@ -40,16 +48,56 @@ export class RenderTemplatesService {
             matchedRuleName: srrContext.matchedRuleName,
         });
 
+        const nativeClient = params.allowNativeClientProtocols
+            ? nativeClientKind(srrContext.userAgent)
+            : null;
+        const nativeTarget =
+            nativeClient === 'karing' && srrContext.matchedResponseType === 'SINGBOX'
+                ? 'SINGBOX'
+                : nativeClient === 'shadowrocket' &&
+                    srrContext.matchedResponseType === 'XRAY_BASE64'
+                  ? 'XRAY_BASE64'
+                  : null;
+        const nativeHosts = nativeTarget
+            ? nativeVisibleHosts(formattedHosts, new Set(hosts.map((host) => host.uuid)))
+            : [];
+        const nativeLinks = nativeTarget
+            ? [
+                  ...generateMieruShareLinks(
+                      hosts,
+                      nativeHosts,
+                      user.id.toString(),
+                      user.vlessUuid,
+                      nativeTarget,
+                  ),
+                  ...generateNaiveShareLinks(nativeHosts, nativeTarget),
+              ]
+            : [];
+
         switch (srrContext.matchedResponseType) {
-            case 'XRAY_BASE64':
+            case 'XRAY_BASE64': {
+                const subscription = await this.xrayGeneratorService.generateConfig(
+                    formattedHosts,
+                    SUBSCRIPTION_CONFIG_TYPES['XRAY_BASE64'].isBase64,
+                    srrContext.isExtendedClient,
+                );
                 return {
-                    subscription: await this.xrayGeneratorService.generateConfig(
-                        formattedHosts,
-                        SUBSCRIPTION_CONFIG_TYPES['XRAY_BASE64'].isBase64,
-                        srrContext.isExtendedClient,
-                    ),
+                    subscription: nativeLinks.length
+                        ? Buffer.from(
+                              [
+                                  ...new Set([
+                                      ...Buffer.from(subscription, 'base64')
+                                          .toString('utf8')
+                                          .split('\n')
+                                          .filter(Boolean),
+                                      ...nativeLinks,
+                                  ]),
+                              ].join('\n'),
+                          ).toString('base64')
+                        : subscription,
                     contentType: SUBSCRIPTION_CONFIG_TYPES['XRAY_BASE64'].CONTENT_TYPE,
                 };
+            }
 
             case 'CLASH':
                 return {
@@ -78,6 +126,7 @@ export class RenderTemplatesService {
                     subscription: await this.singBoxGeneratorService.generateConfig(
                         formattedHosts,
                         srrContext.overrideTemplateName,
+                        nativeLinksToSingBox(nativeLinks),
                     ),
                     contentType: SUBSCRIPTION_CONFIG_TYPES['SINGBOX'].CONTENT_TYPE,
                 };
