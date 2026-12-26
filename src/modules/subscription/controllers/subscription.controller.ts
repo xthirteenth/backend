@@ -109,14 +109,11 @@ export class SubscriptionController {
             'Content-Security-Policy',
             "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         );
-        return response
-            .type('html')
-            .send(
-                renderNativeSubscriptionPage(result.response.links, aexvaLink, false, {
-                    ...result.response.user,
-                    canConnect: canShowConnectionPage(result.response.user),
-                }),
-            );
+        const html = renderNativeSubscriptionPage(result.response.links, aexvaLink, false, {
+            ...result.response.user,
+            canConnect: canShowConnectionPage(result.response.user),
+        });
+        return response.type('html').send(html);
     }
 
     @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid'])
@@ -151,12 +148,11 @@ export class SubscriptionController {
                     'Content-Security-Policy',
                     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                 );
-                return response.type('html').send(
-                    renderNativeSubscriptionPage(links, aexvaLink, nativeEnabled, {
-                        ...user,
-                        canConnect: canShowConnectionPage(user),
-                    }),
-                );
+                const html = renderNativeSubscriptionPage(links, aexvaLink, nativeEnabled, {
+                    ...user,
+                    canConnect: canShowConnectionPage(user),
+                });
+                return response.type('html').send(html);
             }
             if (!nativeEnabled || !links.length) {
                 return response.status(404).json({ error: 'Subscription unavailable' });

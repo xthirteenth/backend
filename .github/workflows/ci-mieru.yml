@@ -42,7 +42,6 @@ jobs:
         run: npm run build
 
   docker:
-    if: github.ref_name != 'aexva/remnashop-prep'
     needs: checks
     name: Build backend image
     runs-on: ubuntu-latest
