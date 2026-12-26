@@ -15,6 +15,7 @@ type HostWithRawInboundConstructorData = {
     inboundTag: string;
     xrayJsonTemplate: object | null;
     mieruServers?: IHostMieruServer[];
+    naiveAvailable?: boolean;
 } & ConstructorParameters<typeof HostsEntity>[0];
 
 export class HostWithRawInbound extends HostsEntity {
@@ -22,6 +23,7 @@ export class HostWithRawInbound extends HostsEntity {
     public inboundTag: string;
     public xrayJsonTemplate: object | null;
     public mieruServers: IHostMieruServer[];
+    public naiveAvailable: boolean;
 
     constructor(data: HostWithRawInboundConstructorData) {
         super(data);
@@ -30,5 +32,6 @@ export class HostWithRawInbound extends HostsEntity {
         this.inboundTag = data.inboundTag;
         this.xrayJsonTemplate = data.xrayJsonTemplate;
         this.mieruServers = data.mieruServers ?? [];
+        this.naiveAvailable = data.naiveAvailable === true;
     }
 }

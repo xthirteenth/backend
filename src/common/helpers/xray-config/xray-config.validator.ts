@@ -25,7 +25,14 @@ import {
     SHADOWSOCKS_METHODS,
 } from './ss-cipher';
 
-const MANAGED_CLIENT_PROTOCOLS = new Set(['mieru', 'hysteria', 'shadowsocks', 'trojan', 'vless']);
+const MANAGED_CLIENT_PROTOCOLS = new Set([
+    'naive',
+    'mieru',
+    'hysteria',
+    'shadowsocks',
+    'trojan',
+    'vless',
+]);
 type ManagedInboundSettings = VLessInboundConfig | TrojanInboundConfig | ShadowsocksInboundConfig;
 
 const ALLOWED_PROTOCOLS = new Set([
@@ -38,6 +45,7 @@ const ALLOWED_PROTOCOLS = new Set([
     'tun',
     'tunnel',
     'mieru',
+    'naive',
     'vless',
     'wireguard',
 ]);
@@ -225,7 +233,7 @@ export class XRayConfig {
     }
 
     private addUsersToInbound(inbound: InboundConfig, users: UserForConfigEntity[]): void {
-        if (String(inbound.protocol) === 'mieru') {
+        if (['mieru', 'naive'].includes(String(inbound.protocol))) {
             const settings = inbound.settings as { clients: { id: string; email: string }[] };
             settings.clients ??= [];
             for (const user of users)
@@ -421,6 +429,7 @@ export class XRayConfig {
 
         const seenTags = new Set<string>();
         let hasMieru = false;
+        let hasNaive = false;
 
         for (const inbound of this.config.inbounds) {
             if (String(inbound.protocol) === 'mieru') {
@@ -438,6 +447,22 @@ export class XRayConfig {
                     );
                 }
                 hasMieru = true;
+            }
+            if (String(inbound.protocol) === 'naive') {
+                if (
+                    hasNaive ||
+                    !Number.isInteger(inbound.port) ||
+                    Number(inbound.port) < 1024 ||
+                    Number(inbound.port) > 65535 ||
+                    Number(inbound.port) === 18447 ||
+                    inbound.streamSettings ||
+                    !inbound.settings
+                ) {
+                    throw new Error(
+                        'Use one Naive inbound with a valid unprivileged port, settings object and no Xray streamSettings. TLS is configured on the node.',
+                    );
+                }
+                hasNaive = true;
             }
             this.validateNetwork(inbound);
             this.validateProtocol(inbound);

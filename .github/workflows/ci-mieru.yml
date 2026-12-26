@@ -2,9 +2,9 @@ name: AEXVA Mieru CI
 
 on:
   push:
-    branches: [aexva/mieru-integration]
+    branches: [aexva/mieru-integration, aexva/naive-integration]
   pull_request:
-    branches: [aexva/mieru-integration]
+    branches: [aexva/mieru-integration, aexva/naive-integration]
   workflow_dispatch:
 
 permissions:
@@ -63,7 +63,7 @@ jobs:
           tags: aexva/remnawave-backend:mieru-ci
           build-args: |
             __RW_METADATA_GIT_BACKEND_COMMIT=${{ github.sha }}
-            __RW_METADATA_GIT_BRANCH=aexva/mieru-integration
+            __RW_METADATA_GIT_BRANCH=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Validate production Compose

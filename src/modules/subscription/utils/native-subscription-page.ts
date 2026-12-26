@@ -12,7 +12,7 @@ const escapeHtml = (value: string) =>
 export function renderNativeSubscriptionPage(links: string[], aexvaLink: string): string {
     const items = links
         .filter((link) =>
-            /^(?:vless|vmess|trojan|ss|ssconf|hysteria|hysteria2|hy2|mierus|mieru|tuic|socks|socks5):\/\//i.test(
+            /^(?:vless|vmess|trojan|ss|ssconf|hysteria|hysteria2|hy2|mierus|mieru|naive\+https|tuic|socks|socks5):\/\//i.test(
                 link,
             ),
         )

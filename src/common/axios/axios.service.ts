@@ -351,6 +351,21 @@ export class AxiosService {
         });
     }
 
+    public async getNaiveCumulativeStats(
+        opts: INodeConnectionOpts,
+    ): Promise<TResult<{ users: { username: string; uplink: string; downlink: string }[] }>> {
+        return this.request<{
+            response: { users: { username: string; uplink: string; downlink: string }[] };
+        }>({
+            label: 'NAIVE CUMULATIVE STATS',
+            path: '/node/stats/naive-cumulative-stats',
+            opts,
+            method: 'get',
+            logAxiosError: false,
+            timeout: 10000,
+        });
+    }
+
     public async getCombinedStats(
         data: GetCombinedStatsCommand.Request,
         opts: INodeConnectionOpts,

@@ -135,6 +135,10 @@ const HysteriaProtocolSchema = z.object({
 
 export const ProtocolVariantSchema = z.discriminatedUnion('protocol', [
     z.object({
+        protocol: z.literal('naive'),
+        protocolOptions: z.object({ username: z.string(), password: z.string() }),
+    }),
+    z.object({
         protocol: z.literal('mieru'),
         protocolOptions: z.object({ transport: z.enum(['TCP', 'UDP']) }),
     }),

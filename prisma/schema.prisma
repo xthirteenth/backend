@@ -161,7 +161,16 @@ model Keygen {
   @@map("keygen")
 }
 
+model NaiveTrafficBaseline {
+  nodeUuid String @id @map("node_uuid") @db.Uuid
+  counters Json @map("counters")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  node Nodes @relation(fields: [nodeUuid], references: [uuid], onDelete: Cascade)
+  @@map("naive_traffic_baselines")
+}
+
 model Nodes {
+  naiveTrafficBaseline NaiveTrafficBaseline?
   id       BigInt  @unique @default(autoincrement()) @map("id")
   uuid     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name     String  @unique @map("name")

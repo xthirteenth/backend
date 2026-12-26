@@ -9,6 +9,7 @@ import { GetUsersStatsCommand } from '@remnawave/node-contract';
 
 import { AxiosService } from '@common/axios';
 import { TypedConfigService } from '@common/config/app-config';
+import { PrismaService } from '@common/database/prisma.service';
 import { RawCacheService } from '@common/raw-cache';
 import { multiplyConsumption } from '@common/utils/nano';
 import {
@@ -24,6 +25,7 @@ import { QUEUES_NAMES } from '@queue/queue.enum';
 
 import { NODES_JOB_NAMES } from '../constants/nodes-job-name.constant';
 import { IRecordUserUsagePayload } from '../interfaces';
+import { recordNaiveUsage, shouldPollNaive } from './naive-usage';
 
 @Processor(QUEUES_NAMES.NODES.RECORD_USER_USAGE, {
     concurrency: 20,
@@ -34,6 +36,7 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
 
     constructor(
         private readonly commandBus: CommandBus,
+        private readonly prisma: PrismaService,
         private readonly axios: AxiosService,
         private readonly configService: TypedConfigService,
         private readonly usersQueuesService: UsersQueuesService,
@@ -49,6 +52,22 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
         try {
             const { nodeUuid, connectionOpts, consumptionMultiplier, nodeId } = job.data;
 
+            // Independent cumulative counters: never reset before PostgreSQL commit.
+            try {
+                if (await shouldPollNaive(this.prisma, nodeUuid)) {
+                    const result = await this.axios.getNaiveCumulativeStats(connectionOpts);
+                    if (result.isOk)
+                        await recordNaiveUsage(
+                            this.prisma,
+                            nodeUuid,
+                            result.response.users,
+                            consumptionMultiplier,
+                        );
+                    else this.logger.warn(`Naive stats unavailable for node ${nodeUuid}`);
+                }
+            } catch (error) {
+                this.logger.error(`Naive accounting failed for node ${nodeUuid}: ${String(error)}`);
+            }
             const queryResult = await this.axios.getUsersStats(
                 {
                     reset: true,

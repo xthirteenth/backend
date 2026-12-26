@@ -325,6 +325,37 @@ export class HostsRepository implements ICrud<HostsEntity> {
         return result;
     }
 
+    public async getAvailableNaiveHostUuids(hostUuids: string[]): Promise<Set<string>> {
+        if (!hostUuids.length) return new Set();
+        const relations = await this.prisma.tx.hostsToNodes.findMany({
+            where: {
+                hostUuid: { in: hostUuids },
+                node: { isDisabled: false, isConnected: true },
+                host: { configProfileInbounds: { type: 'naive' } },
+            },
+            select: {
+                hostUuid: true,
+                host: { select: { configProfileInboundUuid: true } },
+                node: {
+                    select: {
+                        configProfileInboundsToNodes: {
+                            select: { configProfileInboundUuid: true },
+                        },
+                    },
+                },
+            },
+        });
+        return new Set(
+            relations
+                .filter((r) =>
+                    r.node.configProfileInboundsToNodes.some(
+                        (i) => i.configProfileInboundUuid === r.host.configProfileInboundUuid,
+                    ),
+                )
+                .map((r) => r.hostUuid),
+        );
+    }
+
     public async getInboundsByUuids(uuids: string[]) {
         if (uuids.length === 0) {
             return [];

@@ -30,7 +30,12 @@ const nativeSource = readFileSync(
     new URL('../src/modules/subscription/utils/native-links.ts', import.meta.url),
     'utf8',
 );
-const { nativeLinksEnabled, createMieruShareLink, generateMieruShareLinks } = await import(
+const {
+    nativeLinksEnabled,
+    createMieruShareLink,
+    generateMieruShareLinks,
+    generateNaiveShareLinks,
+} = await import(
     'data:text/javascript;base64,' +
         Buffer.from(stripTypeScriptTypes(nativeSource)).toString('base64')
 );
@@ -130,4 +135,46 @@ test('native page renders protocol links, escapes hostile fragments and excludes
     assert.ok(!text.includes('<script>'));
     assert.ok(!text.includes('javascript://evil'));
     assert.match(text, /&lt;script&gt;/);
+});
+
+test('Naive export honours visibility and requires a certificate hostname', () => {
+    const host = {
+        protocol: 'naive',
+        protocolOptions: { username: '42', password: 'a:b@c' },
+        address: 'vpn.example.com',
+        port: 18446,
+        finalRemark: 'DEV Naive',
+        metadata: { isDisabled: false, isHidden: false, excludeFromSubscriptionTypes: [] },
+    };
+    const links = generateNaiveShareLinks([
+        host,
+        host,
+        { ...host, address: '127.0.0.1' },
+        { ...host, metadata: { ...host.metadata, isHidden: true } },
+    ]);
+    assert.equal(links.length, 1);
+    const url = new URL(links[0]);
+    assert.equal(url.protocol, 'naive+https:');
+    assert.equal(decodeURIComponent(url.password), 'a:b@c');
+    assert.match(renderNativeSubscriptionPage(links, 'aexva://import/v1/abc'), /NAIVE\+HTTPS/);
+});
+
+test('Naive cumulative sample retries and regressions are safe', async () => {
+    const source = readFileSync(
+        new URL('../src/queue/_nodes/processors/naive-accounting.ts', import.meta.url),
+        'utf8',
+    );
+    const { calculateNaiveUsage } = await import(
+        'data:text/javascript;base64,' +
+            Buffer.from(stripTypeScriptTypes(source)).toString('base64')
+    );
+    const first = [{ username: '123', uplink: '9007199254740993', downlink: '10' }];
+    assert.deepEqual(calculateNaiveUsage([], first).usage, first);
+    assert.deepEqual(calculateNaiveUsage(first, first).usage, []);
+    const next = [{ username: '123', uplink: '9007199254741000', downlink: '14' }];
+    assert.deepEqual(calculateNaiveUsage(first, next).usage, [
+        { username: '123', uplink: '7', downlink: '4' },
+    ]);
+    assert.throws(() => calculateNaiveUsage(next, first));
+    assert.throws(() => calculateNaiveUsage(first, []));
 });

@@ -116,6 +116,7 @@ export type HysteriaProtocol = {
 };
 
 export type ProtocolVariant =
+    | { protocol: 'naive'; protocolOptions: { username: string; password: string } }
     | { protocol: 'mieru'; protocolOptions: { transport: 'TCP' | 'UDP' } }
     | VlessProtocol
     | TrojanProtocol

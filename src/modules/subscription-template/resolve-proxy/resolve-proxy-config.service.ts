@@ -509,6 +509,13 @@ export class ResolveProxyConfigService {
             return null;
         }
 
+        if (String(inbound.protocol) === 'naive') {
+            if (!inputHost.naiveAvailable) return null;
+            return {
+                protocol: 'naive',
+                protocolOptions: { username: user.id.toString(), password: user.vlessUuid },
+            };
+        }
         if (String(inbound.protocol) === 'mieru') {
             const server = inputHost.mieruServers[0];
             if (!server) return null;

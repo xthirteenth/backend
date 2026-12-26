@@ -91,3 +91,31 @@ export function generateMieruShareLinks(
     }
     return links;
 }
+
+/** NaiveProxy URI draft uses naive+https, with the TLS endpoint hostname.
+ * Never emit an IP or randomized/invalid hostname for certificate verification. */
+export function generateNaiveShareLinks(resolved: ResolvedProxyConfig[]): string[] {
+    const links: string[] = [];
+    for (const host of nativeVisibleHosts(resolved)) {
+        if (
+            host.protocol !== 'naive' ||
+            host.metadata.excludeFromSubscriptionTypes.includes('XRAY_BASE64')
+        )
+            continue;
+        if (
+            !/^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z][a-zA-Z0-9-]*$/.test(
+                host.address,
+            ) ||
+            isIP(host.address) ||
+            !Number.isInteger(host.port) ||
+            host.port < 1 ||
+            host.port > 65535
+        )
+            continue;
+        const { username, password } = host.protocolOptions;
+        links.push(
+            `naive+https://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host.address}:${host.port}#${encodeURIComponent(host.finalRemark)}`,
+        );
+    }
+    return [...new Set(links)];
+}

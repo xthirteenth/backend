@@ -32,6 +32,9 @@ export class GetHostsForUserHandler implements IQueryHandler<GetHostsForUserQuer
                 hostsEntities.map((host) => host.uuid),
             );
 
+            const naiveAvailable = await this.hostsRepository.getAvailableNaiveHostUuids(
+                hostsEntities.map((h) => h.uuid),
+            );
             for (const h of hostsEntities) {
                 if (h.configProfileInboundUuid) inboundUuids.add(h.configProfileInboundUuid);
                 if (h.xrayJsonTemplateUuid) templateUuids.add(h.xrayJsonTemplateUuid);
@@ -71,6 +74,7 @@ export class GetHostsForUserHandler implements IQueryHandler<GetHostsForUserQuer
                             ? (templates.get(h.xrayJsonTemplateUuid) ?? null)
                             : null,
                         mieruServers: mieruServersByHostUuid.get(h.uuid) ?? [],
+                        naiveAvailable: naiveAvailable.has(h.uuid),
                     });
                 }),
             );

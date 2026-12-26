@@ -208,7 +208,7 @@ export class XrayJsonGeneratorService {
             overrideTemplateName,
             ignoreHostXrayJsonTemplate = false,
         } = params;
-        const hosts = inputHosts.filter((h) => h.protocol !== 'mieru');
+        const hosts = inputHosts.filter((h) => !['mieru', 'naive'].includes(h.protocol));
 
         try {
             const templateContent = (await this.subscriptionTemplateService.getCachedTemplateByType(
@@ -326,7 +326,8 @@ export class XrayJsonGeneratorService {
     private buildProtocolSettings(host: ResolvedProxyConfig): object {
         switch (host.protocol) {
             case 'mieru':
-                throw new Error('Mieru is not an Xray outbound');
+            case 'naive':
+                throw new Error('Managed independent protocol is not an Xray outbound');
             case 'vless':
                 return PROTOCOL_BUILDERS.vless(host);
             case 'trojan':

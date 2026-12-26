@@ -61,7 +61,11 @@ import {
 } from './models';
 import { GetSubpageConfigResponseModel } from './models/get-subpage-config.response.model';
 import { getSubscriptionRefillDate, getSubscriptionUserInfo } from './utils/get-user-info.headers';
-import { generateMieruShareLinks, nativeVisibleHosts } from './utils/native-links';
+import {
+    generateMieruShareLinks,
+    generateNaiveShareLinks,
+    nativeVisibleHosts,
+} from './utils/native-links';
 
 @Injectable()
 export class SubscriptionService {
@@ -723,6 +727,7 @@ export class SubscriptionService {
             ...new Set([
                 ...this.xrayGeneratorService.generateLinks(visible, false),
                 ...generateMieruShareLinks(hosts, visible, user.id.toString(), user.vlessUuid),
+                ...generateNaiveShareLinks(visible),
             ]),
         ];
     }

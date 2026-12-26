@@ -136,7 +136,7 @@ export class AddUsersToNodeHandler implements IEventHandler<AddUsersToNodeEvent>
         }
         // The current node RPC has a UUID envelope. The node dispatches by the
         // active profile tag before any call to the Xray API.
-        if (inbound.type === 'mieru') return 'vless';
+        if (['mieru', 'naive'].includes(inbound.type)) return 'vless';
         return inbound.type;
     }
 }
