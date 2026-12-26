@@ -141,10 +141,20 @@ export class SubscriptionController {
             'Content-Security-Policy',
             "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         );
-        const html = renderNativeSubscriptionPage(result.response.links, aexvaLink, false, {
-            ...result.response.user,
-            canConnect: canShowConnectionPage(result.response.user),
-        });
+        const canConnect = canShowConnectionPage(result.response.user);
+        const html = renderNativeSubscriptionPage(
+            result.response.links,
+            aexvaLink,
+            false,
+            { ...result.response.user, canConnect },
+            canUseLegacyClientFormats(
+                this.configService.getOrThrow('AEXVA_LEGACY_CLIENT_FORMATS_ENABLED'),
+                result.response.subscriptionUrl,
+                canConnect,
+            )
+                ? result.response.subscriptionUrl
+                : undefined,
+        );
         return response.type('html').send(html);
     }
 
@@ -180,10 +190,20 @@ export class SubscriptionController {
                     'Content-Security-Policy',
                     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                 );
-                const html = renderNativeSubscriptionPage(links, aexvaLink, nativeEnabled, {
-                    ...user,
-                    canConnect: canShowConnectionPage(user),
-                });
+                const canConnect = canShowConnectionPage(user);
+                const html = renderNativeSubscriptionPage(
+                    links,
+                    aexvaLink,
+                    nativeEnabled,
+                    { ...user, canConnect },
+                    canUseLegacyClientFormats(
+                        this.configService.getOrThrow('AEXVA_LEGACY_CLIENT_FORMATS_ENABLED'),
+                        subscriptionUrl,
+                        canConnect,
+                    )
+                        ? subscriptionUrl
+                        : undefined,
+                );
                 return response.type('html').send(html);
             }
             if (

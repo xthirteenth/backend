@@ -112,8 +112,46 @@ test('legacy client compatibility requires explicit opt-in and active subscripti
         for (const native of [true, false]) {
             for (const active of [true, false]) {
                 const url = native ? 'https://example.invalid/sub/demo' : 'aexva://import/v1/demo';
-                assert.equal(canUseLegacyClientFormats(enabled, url, active), enabled && native && active);
+                assert.equal(
+                    canUseLegacyClientFormats(enabled, url, active),
+                    enabled && native && active,
+                );
             }
         }
     }
+});
+
+test('unified import link is displayed only when explicitly supplied and connection is active', () => {
+    const url = 'https://sub.example.invalid/test-token';
+    const html = renderNativeSubscriptionPage([], 'aexva://import/v1/other', false, undefined, url);
+    assert.match(html, /Единая ссылка подписки/);
+    assert.match(html, /https:\/\/sub.example.invalid\/test-token/);
+    assert.doesNotMatch(html, /Нет доступных отдельных протоколов/);
+    const denied = renderNativeSubscriptionPage(
+        [],
+        'aexva://import/v1/other',
+        false,
+        {
+            username: 'test',
+            expiresAt: new Date(),
+            trafficUsed: '0',
+            trafficLimit: '0',
+            trafficUsedBytes: '0',
+            trafficLimitBytes: '0',
+            userStatus: 'DISABLED',
+            canConnect: false,
+        },
+        url,
+    );
+    assert.doesNotMatch(denied, /test-token|Единая ссылка подписки/);
+    assert.doesNotMatch(
+        renderNativeSubscriptionPage(
+            [],
+            'aexva://import/v1/other',
+            false,
+            undefined,
+            'javascript:bad',
+        ),
+        /javascript:/,
+    );
 });

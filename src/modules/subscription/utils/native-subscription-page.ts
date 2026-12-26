@@ -31,6 +31,7 @@ export function renderNativeSubscriptionPage(
     aexvaLink: string,
     showEmptyNotice = true,
     details?: SubscriptionPageDetails,
+    nativeSubscriptionUrl?: string,
 ): string {
     const canConnect = details?.canConnect ?? true;
     const items = (canConnect ? [...new Set(links)] : [])
@@ -61,11 +62,16 @@ export function renderNativeSubscriptionPage(
     const app = canConnect
         ? `<section class="connect"><div class="app-icon" aria-hidden="true">A</div><div><p class="muted">Основной способ подключения</p><h2>Приложение AEXVA</h2><p>Импортируйте подписку в приложение или скопируйте ссылку вручную.</p></div><a class="primary" href="${escapeHtml(aexvaLink)}">Открыть AEXVA <span aria-hidden="true">↗</span></a><textarea readonly aria-label="Ссылка AEXVA" rows="2" spellcheck="false">${escapeHtml(aexvaLink)}</textarea></section>`
         : '<section class="connect"><h2>Подключение недоступно</h2><p>Проверьте срок действия, статус и остаток трафика. Для возобновления доступа обратитесь в поддержку.</p></section>';
-    const native = items
-        ? `<section class="native"><h2>Другие VPN-клиенты</h2><p class="muted">Выберите разрешённый протокол. Для копирования нажмите и удерживайте поле ссылки.</p>${items}</section>`
-        : canConnect && showEmptyNotice
-          ? '<p class="muted notice">Нет доступных отдельных протоколов.</p>'
-          : '';
+    const unified =
+        canConnect && nativeSubscriptionUrl?.startsWith('https://')
+            ? `<div class="key"><strong>Единая ссылка подписки</strong><p class="muted">Скопируйте ссылку в Karing, Shadowrocket или другой совместимый клиент.</p><textarea readonly aria-label="Единая ссылка подписки" rows="2" spellcheck="false">${escapeHtml(nativeSubscriptionUrl)}</textarea></div>`
+            : '';
+    const native =
+        items || unified
+            ? `<section class="native"><h2>Другие VPN-клиенты</h2>${unified}${items ? '<p class="muted">Отдельные протоколы. Для копирования нажмите и удерживайте поле ссылки.</p>' : ''}${items}</section>`
+            : canConnect && showEmptyNotice
+              ? '<p class="muted notice">Нет доступных отдельных протоколов.</p>'
+              : '';
     return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><title>AEXVA — Подписка</title>
 <style>
