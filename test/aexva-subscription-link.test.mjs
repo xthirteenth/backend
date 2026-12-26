@@ -7,9 +7,11 @@ const source = readFileSync(
     new URL('../src/common/utils/aexva-subscription-link.ts', import.meta.url),
     'utf8',
 );
-const { createAexvaSubscriptionLink, createPublicSubscriptionLink } = await import(
-    'data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64')
-);
+const { createAexvaSubscriptionLink, createPublicSubscriptionLink, shouldEnableShopNativeLinks } =
+    await import(
+        'data:text/javascript;base64,' +
+            Buffer.from(stripTypeScriptTypes(source)).toString('base64')
+    );
 
 test('encodes the internal HTTPS endpoint and preserves prefix', () => {
     const link = createAexvaSubscriptionLink('web.aexva.shop/api/sub/', 'test-token');
@@ -238,4 +240,24 @@ test('Karing native outbounds preserve Mieru auth and Naive TLS verification', (
             tls: { enabled: true, server_name: 'node.example' },
         },
     ]);
+});
+
+test('new shop users get native entitlement only with the configured verified API identity', () => {
+    const shop = { role: 'API', uuid: 'shop-token' };
+    assert.equal(shouldEnableShopNativeLinks('shop-token', 'rs_', shop, 'rs_42_ab12cd34'), true);
+    assert.equal(
+        shouldEnableShopNativeLinks('shop-token', 'custom_', shop, 'custom_42_ab12cd34'),
+        true,
+    );
+    for (const [token, prefix, actor, name] of [
+        [undefined, 'rs_', shop, 'rs_42_ab12cd34'],
+        ['shop-token', 'rs_', { role: 'ADMIN', uuid: 'shop-token' }, 'rs_42_ab12cd34'],
+        ['shop-token', 'rs_', { role: 'API', uuid: 'other-token' }, 'rs_42_ab12cd34'],
+        ['shop-token', 'rs_', shop, 'manual_42_ab12cd34'],
+        ['shop-token', 'rs_', shop, 'rs_42'],
+        ['shop-token', '', shop, '42_ab12cd34'],
+        ['shop-token', 'rs_', shop, 'rs_42_invalid'],
+    ]) {
+        assert.equal(shouldEnableShopNativeLinks(token, prefix, actor, name), false);
+    }
 });

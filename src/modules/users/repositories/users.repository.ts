@@ -85,6 +85,7 @@ export class UsersRepository {
     public async create(
         entity: BaseUserEntity,
         internalSquadUuids: string[] = [],
+        enableNativeLinks = false,
     ): Promise<{
         id: bigint;
     }> {
@@ -106,6 +107,13 @@ export class UsersRepository {
                         internalSquadUuid,
                     })),
                 },
+                ...(enableNativeLinks
+                    ? {
+                          userMetas: {
+                              create: { metadata: { aexva: { nativeLinksEnabled: true } } },
+                          },
+                      }
+                    : {}),
             },
         });
 

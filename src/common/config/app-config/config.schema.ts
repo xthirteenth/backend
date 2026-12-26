@@ -64,6 +64,11 @@ export const configSchema = z
         SUB_PUBLIC_DOMAIN: z.string(),
         AEXVA_COMMERCE_PAGE_ENABLED: booleanString('false'),
         AEXVA_LEGACY_CLIENT_FORMATS_ENABLED: booleanString('false'),
+        AEXVA_SHOP_NATIVE_LINKS_TOKEN_UUID: z.string().uuid().optional(),
+        AEXVA_SHOP_USERNAME_PREFIX: z
+            .string()
+            .regex(/^[a-z0-9_]{1,16}$/)
+            .default('rs_'),
         WEBHOOK_ENABLED: booleanString('false'),
         WEBHOOK_URL: z.string().optional(),
         WEBHOOK_SECRET_HEADER: z.string().optional(),

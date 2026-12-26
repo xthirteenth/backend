@@ -68,7 +68,10 @@ export class UsersService {
         this.generateShortUuid = this.createShortUuidGenerator();
     }
 
-    public async createUser(dto: CreateUserBodyDto): Promise<TResult<UserEntity>> {
+    public async createUser(
+        dto: CreateUserBodyDto,
+        enableNativeLinks = false,
+    ): Promise<TResult<UserEntity>> {
         try {
             const userEntity = new BaseUserEntity({
                 username: dto.username,
@@ -90,7 +93,11 @@ export class UsersService {
                 externalSquadUuid: dto.externalSquadUuid,
             });
 
-            const { id } = await this.userRepository.create(userEntity, dto.activeInternalSquads);
+            const { id } = await this.userRepository.create(
+                userEntity,
+                dto.activeInternalSquads,
+                enableNativeLinks,
+            );
 
             const result = await this.getUserByUniqueFields({ id });
 

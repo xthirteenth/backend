@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { TypedConfigService } from '@common/config/app-config';
 import { Endpoint } from '@common/decorators/base-endpoint';
+import { GetJWTPayload } from '@common/decorators/get-jwt-payload';
 import { Roles } from '@common/decorators/roles/roles';
 import { ApiScopeResource } from '@common/decorators/scopes';
 import { HttpExceptionFilter } from '@common/exception/http-exception.filter';
@@ -10,6 +11,7 @@ import { JwtDefaultGuard } from '@common/guards/jwt-guards/def-jwt-guard';
 import { RolesGuard } from '@common/guards/roles';
 import { ScopesGuard } from '@common/guards/scopes';
 import { errorHandler } from '@common/helpers/error-handler.helper';
+import { shouldEnableShopNativeLinks } from '@common/utils/aexva-subscription-link';
 import { CONTROLLERS_INFO, USERS_CONTROLLER } from '@libs/contracts/api';
 import {
     CreateUserCommand,
@@ -31,6 +33,8 @@ import {
     UpdateUserCommand,
 } from '@libs/contracts/commands';
 import { ROLE } from '@libs/contracts/constants';
+
+import type { IJWTAuthPayload } from '@modules/auth/interfaces';
 
 import {
     CreateUserBodyDto,
@@ -88,8 +92,19 @@ export class UsersController {
         httpCode: HttpStatus.CREATED,
         type: UserResponseDto,
     })
-    async createUser(@Body() body: CreateUserBodyDto): Promise<UserResponseDto> {
-        const result = await this.usersService.createUser(body);
+    async createUser(
+        @Body() body: CreateUserBodyDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
+        const result = await this.usersService.createUser(
+            body,
+            shouldEnableShopNativeLinks(
+                this.configService.get('AEXVA_SHOP_NATIVE_LINKS_TOKEN_UUID'),
+                this.configService.getOrThrow('AEXVA_SHOP_USERNAME_PREFIX'),
+                payload,
+                body.username,
+            ),
+        );
 
         const data = errorHandler(result);
         return {

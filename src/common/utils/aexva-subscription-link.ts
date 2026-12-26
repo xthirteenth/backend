@@ -72,3 +72,18 @@ export function canUseLegacyClientFormats(
 ): boolean {
     return enabled && canConnect && nativeSubscriptionUrl.startsWith('https://');
 }
+
+/** Native links for newly created shop accounts only, bound to the verified shop API identity.
+ * No update/renewal path calls this: manually disabling native links remains authoritative.
+ */
+export function shouldEnableShopNativeLinks(
+    shopTokenUuid: string | undefined,
+    shopUsernamePrefix: string,
+    actor: { role: string; uuid: string | null },
+    username: string,
+): boolean {
+    if (!shopTokenUuid || actor.role !== 'API' || actor.uuid !== shopTokenUuid) return false;
+    if (!/^[a-z0-9_]{1,16}$/.test(shopUsernamePrefix)) return false;
+    if (!username.startsWith(shopUsernamePrefix)) return false;
+    return /^\d+_[0-9a-f]{8}$/.test(username.slice(shopUsernamePrefix.length));
+}
