@@ -2,7 +2,7 @@ name: AEXVA Mieru CI
 
 on:
   push:
-    branches: [aexva/mieru-integration, aexva/naive-integration]
+    branches: [aexva/mieru-integration, aexva/naive-integration, aexva/remnashop-prep]
   pull_request:
     branches: [aexva/mieru-integration, aexva/naive-integration]
   workflow_dispatch:
@@ -42,6 +42,7 @@ jobs:
         run: npm run build
 
   docker:
+    if: github.ref_name != 'aexva/remnashop-prep'
     needs: checks
     name: Build backend image
     runs-on: ubuntu-latest
