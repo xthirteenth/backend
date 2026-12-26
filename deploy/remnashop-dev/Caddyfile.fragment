@@ -1,0 +1,38 @@
+# Append only after DNS is configured and services are started. Keep the existing test.aexva.shop site.
+shop-dev.aexva.shop {
+	handle /api/v1/telegram {
+		reverse_proxy aexva-shop-telegram:5001
+	}
+	handle {
+		reverse_proxy aexva-shop:5000
+	}
+}
+
+cabinet-dev.aexva.shop {
+	reverse_proxy aexva-shop-cabinet:80
+}
+
+sub-dev.aexva.shop {
+	header Referrer-Policy no-referrer
+	header Cache-Control "private, no-store"
+	header X-Robots-Tag "noindex, nofollow"
+
+	@connect path_regexp connection ^/sub/[^/]+/connect$
+	handle @connect {
+		reverse_proxy panel:3000
+	}
+	@app {
+		path /sub/*
+		header X-AEXVA-Client 1
+	}
+	handle @app {
+		reverse_proxy panel:3000
+	}
+	@page path /sub/* /assets/* /favicon.ico
+	handle @page {
+		reverse_proxy aexva-subpage:3010
+	}
+	handle {
+		respond 404
+	}
+}

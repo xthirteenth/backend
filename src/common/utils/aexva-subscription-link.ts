@@ -27,3 +27,39 @@ export function createPublicSubscriptionLink(
         ? createHttpsSubscriptionLink(subPublicDomain, shortUuid)
         : createAexvaSubscriptionLink(subPublicDomain, shortUuid);
 }
+
+/** Shop-facing delivery URL: independent of the native-key entitlement. */
+export function createDeliverySubscriptionLink(
+    subPublicDomain: string,
+    shortUuid: string,
+    nativeLinksEnabled = false,
+    commercePageEnabled = false,
+): string {
+    return commercePageEnabled
+        ? createHttpsSubscriptionLink(subPublicDomain, shortUuid)
+        : createPublicSubscriptionLink(subPublicDomain, shortUuid, nativeLinksEnabled);
+}
+
+/** Do not offer connection links for expired, disabled or exhausted subscriptions. */
+export function canShowConnectionPage(user: {
+    isActive: boolean;
+    userStatus: string;
+    expiresAt: Date;
+    trafficLimitBytes: string;
+    trafficUsedBytes: string;
+}): boolean {
+    try {
+        const limit = BigInt(user.trafficLimitBytes);
+        const used = BigInt(user.trafficUsedBytes);
+        return (
+            user.isActive &&
+            user.userStatus === 'ACTIVE' &&
+            user.expiresAt.getTime() > Date.now() &&
+            limit >= 0n &&
+            used >= 0n &&
+            (limit === 0n || used < limit)
+        );
+    } catch {
+        return false;
+    }
+}

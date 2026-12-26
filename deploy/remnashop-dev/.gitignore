@@ -1,0 +1,4 @@
+.env
+subpage.env
+logs/
+backups/

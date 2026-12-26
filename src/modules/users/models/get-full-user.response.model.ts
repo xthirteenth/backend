@@ -1,4 +1,4 @@
-import { createPublicSubscriptionLink } from '@common/utils/aexva-subscription-link';
+import { createDeliverySubscriptionLink } from '@common/utils/aexva-subscription-link';
 import { TResetPeriods, TUsersStatus } from '@libs/contracts/constants';
 
 import { InternalSquadEntity } from '@modules/internal-squads/entities';
@@ -80,10 +80,11 @@ export class GetFullUserResponseModel {
         this.createdAt = entity.createdAt;
         this.updatedAt = entity.updatedAt;
 
-        this.subscriptionUrl = createPublicSubscriptionLink(
+        this.subscriptionUrl = createDeliverySubscriptionLink(
             subPublicDomain,
             entity.shortUuid,
             entity.nativeLinksEnabled,
+            process.env.AEXVA_COMMERCE_PAGE_ENABLED === 'true',
         );
         this.activeInternalSquads = entity.activeInternalSquads;
 

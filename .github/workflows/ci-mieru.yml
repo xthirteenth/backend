@@ -33,7 +33,7 @@ jobs:
       - name: Generate Prisma client
         run: npm run migrate:generate
       - name: Test AEXVA link encoding
-        run: node --test test/aexva-subscription-link.test.mjs
+        run: node --test test/aexva-subscription-link.test.mjs test/aexva-commerce-page.test.mjs
       - name: Lint
         run: npm run lint
       - name: Format changed source files

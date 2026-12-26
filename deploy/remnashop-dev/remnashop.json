@@ -1,0 +1,15 @@
+{
+  "cabinetUrl": "https://cabinet-dev.aexva.shop",
+  "appearance": {
+    "brandName": "AEXVA",
+    "primaryColor": "#a78bfa",
+    "backgroundMode": "STATIC",
+    "shaderBase": "#121019",
+    "shaderTones": ["#2b1c48", null, null],
+    "themeColor": "#121019",
+    "themeColors": {
+      "foreground": "#f5f2ff",
+      "tint": "#ffffff"
+    }
+  }
+}

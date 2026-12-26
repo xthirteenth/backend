@@ -1,0 +1,113 @@
+name: aexva-remnashop-dev
+
+x-shop: &shop
+  image: ghcr.io/remnashop/remnashop:v1.3.1
+  restart: unless-stopped
+  env_file: .env
+  networks: [shop, panel]
+  volumes:
+    - shop-media:/opt/remnashop/media
+    - ./logs:/opt/remnashop/logs
+    - ./backups:/opt/remnashop/media/backups
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
+services:
+  aexva-shop-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [shop]
+    environment:
+      POSTGRES_USER: remnashop
+      POSTGRES_DB: remnashop
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD}
+    volumes:
+      - shop-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'remnashop', '-d', 'remnashop']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging: *logging
+  aexva-shop-redis:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    networks: [shop]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command:
+      [
+        'sh',
+        '-ec',
+        'exec valkey-server --appendonly yes --save '''' --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"',
+      ]
+    volumes:
+      - shop-redis:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'VALKEYCLI_AUTH="$$REDIS_PASSWORD" valkey-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging: *logging
+  aexva-shop:
+    <<: *shop
+    command: ['api']
+    depends_on:
+      aexva-shop-db: { condition: service_healthy }
+      aexva-shop-redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:5000/readyz || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 600s
+  aexva-shop-worker:
+    <<: *shop
+    command: ['worker']
+    depends_on:
+      aexva-shop: { condition: service_healthy }
+  aexva-shop-scheduler:
+    <<: *shop
+    command: ['scheduler']
+    depends_on:
+      aexva-shop: { condition: service_healthy }
+  aexva-shop-telegram:
+    <<: *shop
+    image: ghcr.io/remnashop/remnashop:v1.3.1-telegram
+    profiles: [telegram]
+    command: ['telegram']
+    depends_on:
+      aexva-shop: { condition: service_healthy }
+  aexva-shop-cabinet:
+    image: ghcr.io/remnashop/remnashop-cabinet:v1.3.1
+    restart: unless-stopped
+    networks: [panel]
+    environment:
+      API_URL: http://aexva-shop:5000
+      CABINET_PROXY_SECRET: ${CABINET_PROXY_SECRET:?set CABINET_PROXY_SECRET}
+    depends_on:
+      aexva-shop: { condition: service_healthy }
+    logging: *logging
+  aexva-subpage:
+    image: ghcr.io/remnashop/subscription-page:v1.1.1
+    restart: unless-stopped
+    networks: [panel]
+    env_file: subpage.env
+    volumes:
+      - ./remnashop.json:/opt/app/frontend/assets/remnashop.json:ro
+    logging: *logging
+
+networks:
+  shop:
+    internal: true
+  panel:
+    external: true
+    name: aexva-dev_default
+
+volumes:
+  shop-db:
+  shop-redis:
+  shop-media:

@@ -12,11 +12,17 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
+import { TypedConfigService } from '@common/config/app-config';
 import { Endpoint } from '@common/decorators/base-endpoint';
 import { GetSrrContext } from '@common/decorators/get-srr-context';
 import { HttpExceptionFilter } from '@common/exception/http-exception.filter';
 import { PublicHttpExceptionFilter } from '@common/exception/public-http-exception.filter';
 import { errorHandler } from '@common/helpers/error-handler.helper';
+import {
+    canShowConnectionPage,
+    createAexvaSubscriptionLink,
+    createHttpsSubscriptionLink,
+} from '@common/utils/aexva-subscription-link';
 import {
     CONTROLLERS_INFO,
     SUBSCRIPTION_CONTROLLER,
@@ -38,7 +44,10 @@ import { renderNativeSubscriptionPage } from '../utils/native-subscription-page'
 @UseFilters(HttpExceptionFilter)
 @Controller(SUBSCRIPTION_CONTROLLER)
 export class SubscriptionController {
-    constructor(private readonly subscriptionService: SubscriptionService) {}
+    constructor(
+        private readonly subscriptionService: SubscriptionService,
+        private readonly configService: TypedConfigService,
+    ) {}
 
     @Endpoint({
         command: GetSubscriptionInfoByShortUuidCommand,
@@ -59,8 +68,50 @@ export class SubscriptionController {
 
         const data = errorHandler(result);
         return {
-            response: data,
+            response: this.configService.getOrThrow('AEXVA_COMMERCE_PAGE_ENABLED')
+                ? {
+                      ...data,
+                      subscriptionUrl: createHttpsSubscriptionLink(
+                          this.configService.getOrThrow('SUB_PUBLIC_DOMAIN'),
+                          param.shortUuid,
+                      ),
+                  }
+                : data,
         };
+    }
+
+    // Only the browser-facing information endpoint changes in commerce mode.
+    // The existing raw-download permission check below still uses the original
+    // service response, not the browser URL.
+    @UseFilters(PublicHttpExceptionFilter)
+    @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid/connect'])
+    async getCommerceConnectPage(
+        @Param() param: GetSubscriptionByShortUuidParamDto,
+        @Res() response: Response,
+    ): Promise<Response> {
+        response.set('Cache-Control', 'private, no-store');
+        if (!this.configService.getOrThrow('AEXVA_COMMERCE_PAGE_ENABLED')) {
+            return response.status(404).json({ error: 'Subscription unavailable' });
+        }
+        const result = await this.subscriptionService.getSubscriptionInfo({
+            searchBy: { uniqueField: param.shortUuid, uniqueFieldKey: 'shortUuid' },
+            authenticated: false,
+        });
+        if (!result.isOk || !canShowConnectionPage(result.response.user)) {
+            return response.status(404).json({ error: 'Subscription unavailable' });
+        }
+        const aexvaLink = createAexvaSubscriptionLink(
+            this.configService.getOrThrow('SUB_PUBLIC_DOMAIN'),
+            param.shortUuid,
+        );
+        response.set('Referrer-Policy', 'no-referrer');
+        response.set(
+            'Content-Security-Policy',
+            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        );
+        return response
+            .type('html')
+            .send(renderNativeSubscriptionPage(result.response.links, aexvaLink, false));
     }
 
     @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid'])
