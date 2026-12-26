@@ -68,3 +68,38 @@ test('companion shows AEXVA with no misleading empty message; only supplied safe
         assert.ok(allowed.includes(key));
     assert.ok(!allowed.includes('javascript:'));
 });
+
+test('subscription page presents metadata without exposing denied connection links', () => {
+    const details = {
+        username: '<img src=x onerror=alert(1)>',
+        expiresAt: new Date('2027-01-01T00:00:00Z'),
+        trafficUsed: '2 GB',
+        trafficLimit: '10 GB',
+        trafficUsedBytes: '2',
+        trafficLimitBytes: '10',
+        userStatus: 'ACTIVE',
+        canConnect: true,
+    };
+    const active = renderNativeSubscriptionPage(
+        ['mierus://example', 'mierus://example', 'vless://example', 'naive+https://example'],
+        'aexva://import/v1/test',
+        false,
+        details,
+    );
+    assert.match(active, /Активна/);
+    assert.match(active, /2 GB/);
+    assert.match(active, /10 GB/);
+    assert.match(active, /&lt;img/);
+    assert.doesNotMatch(active, /<img/);
+    assert.equal((active.match(/href="mierus:\/\/example"/g) ?? []).length, 1);
+    const inactive = renderNativeSubscriptionPage(
+        ['vless://secret'],
+        'aexva://import/v1/secret',
+        false,
+        { ...details, canConnect: false },
+    );
+    assert.match(inactive, /Подключение недоступно/);
+    assert.doesNotMatch(inactive, /secret/);
+    const appOnly = renderNativeSubscriptionPage([], 'aexva://import/v1/test', false, details);
+    assert.doesNotMatch(appOnly, /Другие VPN-клиенты|Нет доступных отдельных протоколов/);
+});

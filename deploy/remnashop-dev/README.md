@@ -25,6 +25,23 @@ not a copy of the subscription-page source or a reconstructed UI.
 - No changes to node images, credentials, squads, traffic counters or
   quota logic. Flag defaults off for existing deployments.
 
+## Standalone AEXVA page
+
+Before installing the shop, the panel can serve a lightweight original AEXVA
+subscription page directly. Set AEXVA_COMMERCE_PAGE_ENABLED=true on DEV with
+the existing SUB_PUBLIC_DOMAIN; no new containers or domains are required.
+Browser requests to the HTTPS subscription URL display account status, expiry
+(Moscow time), usage, and an AEXVA import link. Native keys appear only if
+the existing server-side opt-in and squad/host authorization allow them.
+Expired, disabled and quota-exhausted subscriptions show status without
+connection links. Raw non-browser requests retain their original permission
+gate, and app JSON/profile requests continue using X-AEXVA-Client: 1.
+When the shop is ready, the same renderer remains available under /connect.
+
+The page needs no JavaScript, remote assets, cookies, or separate database.
+Individual links can be selected and copied manually; direct open buttons depend
+on the device's installed VPN client. No app download or payments are offered yet.
+
 ## Before deployment (manual approval)
 
 1. Expand DEV disk to at least 40 GB or use a separate suitable server.

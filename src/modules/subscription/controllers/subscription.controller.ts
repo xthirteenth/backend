@@ -97,7 +97,7 @@ export class SubscriptionController {
             searchBy: { uniqueField: param.shortUuid, uniqueFieldKey: 'shortUuid' },
             authenticated: false,
         });
-        if (!result.isOk || !canShowConnectionPage(result.response.user)) {
+        if (!result.isOk) {
             return response.status(404).json({ error: 'Subscription unavailable' });
         }
         const aexvaLink = createAexvaSubscriptionLink(
@@ -111,7 +111,12 @@ export class SubscriptionController {
         );
         return response
             .type('html')
-            .send(renderNativeSubscriptionPage(result.response.links, aexvaLink, false));
+            .send(
+                renderNativeSubscriptionPage(result.response.links, aexvaLink, false, {
+                    ...result.response.user,
+                    canConnect: canShowConnectionPage(result.response.user),
+                }),
+            );
     }
 
     @Get([SUBSCRIPTION_ROUTES.GET + '/:shortUuid'])
@@ -130,20 +135,30 @@ export class SubscriptionController {
                 searchBy: { uniqueField: param.shortUuid, uniqueFieldKey: 'shortUuid' },
                 authenticated: false,
             });
-            if (!result.isOk || !result.response.subscriptionUrl.startsWith('https://')) {
+            if (!result.isOk) {
                 return response.status(404).json({ error: 'Subscription unavailable' });
             }
-            const { subscriptionUrl, links } = result.response;
-            if (accept?.includes('text/html')) {
-                const aexvaLink = `aexva://import/v1/${Buffer.from(subscriptionUrl).toString('base64url')}`;
+            const { subscriptionUrl, links, user } = result.response;
+            const nativeEnabled = subscriptionUrl.startsWith('https://');
+            const commerceEnabled = this.configService.getOrThrow('AEXVA_COMMERCE_PAGE_ENABLED');
+            if (accept?.includes('text/html') && (nativeEnabled || commerceEnabled)) {
+                const aexvaLink = createAexvaSubscriptionLink(
+                    this.configService.getOrThrow('SUB_PUBLIC_DOMAIN'),
+                    param.shortUuid,
+                );
                 response.set('Referrer-Policy', 'no-referrer');
                 response.set(
                     'Content-Security-Policy',
                     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                 );
-                return response.type('html').send(renderNativeSubscriptionPage(links, aexvaLink));
+                return response.type('html').send(
+                    renderNativeSubscriptionPage(links, aexvaLink, nativeEnabled, {
+                        ...user,
+                        canConnect: canShowConnectionPage(user),
+                    }),
+                );
             }
-            if (!links.length) {
+            if (!nativeEnabled || !links.length) {
                 return response.status(404).json({ error: 'Subscription unavailable' });
             }
             return response
