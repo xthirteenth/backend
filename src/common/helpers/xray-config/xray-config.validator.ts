@@ -25,7 +25,7 @@ import {
     SHADOWSOCKS_METHODS,
 } from './ss-cipher';
 
-const MANAGED_CLIENT_PROTOCOLS = new Set(['hysteria', 'shadowsocks', 'trojan', 'vless']);
+const MANAGED_CLIENT_PROTOCOLS = new Set(['mieru', 'hysteria', 'shadowsocks', 'trojan', 'vless']);
 type ManagedInboundSettings = VLessInboundConfig | TrojanInboundConfig | ShadowsocksInboundConfig;
 
 const ALLOWED_PROTOCOLS = new Set([
@@ -37,6 +37,7 @@ const ALLOWED_PROTOCOLS = new Set([
     'trojan',
     'tun',
     'tunnel',
+    'mieru',
     'vless',
     'wireguard',
 ]);
@@ -224,6 +225,13 @@ export class XRayConfig {
     }
 
     private addUsersToInbound(inbound: InboundConfig, users: UserForConfigEntity[]): void {
+        if (String(inbound.protocol) === 'mieru') {
+            const settings = inbound.settings as { clients: { id: string; email: string }[] };
+            settings.clients ??= [];
+            for (const user of users)
+                settings.clients.push({ id: user.vlessUuid, email: String(user.id) });
+            return;
+        }
         switch (inbound.protocol) {
             case 'trojan':
                 if (!inbound.settings) {
@@ -412,8 +420,25 @@ export class XRayConfig {
         }
 
         const seenTags = new Set<string>();
+        let hasMieru = false;
 
         for (const inbound of this.config.inbounds) {
+            if (String(inbound.protocol) === 'mieru') {
+                const settings = inbound.settings as { transport?: string };
+                if (
+                    hasMieru ||
+                    !Number.isInteger(inbound.port) ||
+                    Number(inbound.port) < 1 ||
+                    Number(inbound.port) > 65535 ||
+                    !['TCP', 'UDP'].includes(settings?.transport ?? '') ||
+                    inbound.streamSettings
+                ) {
+                    throw new Error(
+                        'Use one Mieru inbound per profile with a valid port and settings.transport TCP or UDP.',
+                    );
+                }
+                hasMieru = true;
+            }
             this.validateNetwork(inbound);
             this.validateProtocol(inbound);
             this.validateTag(inbound, seenTags);

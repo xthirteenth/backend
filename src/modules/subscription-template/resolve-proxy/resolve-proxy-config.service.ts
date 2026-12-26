@@ -509,6 +509,11 @@ export class ResolveProxyConfigService {
             return null;
         }
 
+        if (String(inbound.protocol) === 'mieru') {
+            const server = inputHost.mieruServers[0];
+            if (!server) return null;
+            return { protocol: 'mieru', protocolOptions: { transport: server.protocol } };
+        }
         switch (inbound.protocol) {
             case 'vless':
                 return {

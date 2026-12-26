@@ -134,6 +134,10 @@ const HysteriaProtocolSchema = z.object({
 });
 
 export const ProtocolVariantSchema = z.discriminatedUnion('protocol', [
+    z.object({
+        protocol: z.literal('mieru'),
+        protocolOptions: z.object({ transport: z.enum(['TCP', 'UDP']) }),
+    }),
     VlessProtocolSchema.meta({ title: 'vless' }),
     TrojanProtocolSchema.meta({ title: 'trojan' }),
     ShadowsocksProtocolSchema.meta({ title: 'shadowsocks' }),

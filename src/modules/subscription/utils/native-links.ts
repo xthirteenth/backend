@@ -66,7 +66,13 @@ export function generateMieruShareLinks(
         const remark = allowed.get(host.uuid);
         if (remark === undefined) continue;
         for (const server of host.mieruServers) {
-            const id = server.nodeUuid + (server.entryCountryCode ? '-cascade' : '');
+            const id = JSON.stringify([
+                server.nodeUuid,
+                server.entryCountryCode ?? '',
+                server.address.trim(),
+                server.port,
+                server.protocol,
+            ]);
             if (emitted.has(id)) continue;
             const name = `${remark} - ${server.nodeName}${server.entryCountryCode ? ' (cascade ' + server.entryCountryCode + ')' : ''}`;
             const link = createMieruShareLink(

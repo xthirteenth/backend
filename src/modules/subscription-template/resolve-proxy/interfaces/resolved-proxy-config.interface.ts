@@ -116,6 +116,7 @@ export type HysteriaProtocol = {
 };
 
 export type ProtocolVariant =
+    | { protocol: 'mieru'; protocolOptions: { transport: 'TCP' | 'UDP' } }
     | VlessProtocol
     | TrojanProtocol
     | ShadowsocksProtocol

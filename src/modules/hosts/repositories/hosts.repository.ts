@@ -242,7 +242,14 @@ export class HostsRepository implements ICrud<HostsEntity> {
             },
             select: {
                 hostUuid: true,
-                host: { select: { configProfileInboundUuid: true } },
+                host: {
+                    select: {
+                        configProfileInboundUuid: true,
+                        address: true,
+                        port: true,
+                        configProfileInbounds: { select: { type: true, rawInbound: true } },
+                    },
+                },
                 node: {
                     select: {
                         uuid: true,
@@ -266,42 +273,14 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 )
             )
                 continue;
-            const metadata = relation.node.nodeMetas[0]?.metadata;
-            if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-                continue;
-            }
-
-            const aexva = (metadata as Record<string, unknown>).aexva;
-            if (!aexva || typeof aexva !== 'object' || Array.isArray(aexva)) {
-                continue;
-            }
-
-            const mieru = (aexva as Record<string, unknown>).mieru;
-            if (!mieru || typeof mieru !== 'object' || Array.isArray(mieru)) {
-                continue;
-            }
-
-            const settings = mieru as Record<string, unknown>;
-            const port = settings.port;
-            const protocol = settings.protocol;
-            const configuredAddress = settings.address;
-            const address =
-                typeof configuredAddress === 'string' && configuredAddress.trim().length > 0
-                    ? configuredAddress.trim()
-                    : relation.node.address;
-
-            if (
-                settings.enabled !== true ||
-                typeof port !== 'number' ||
-                !Number.isInteger(port) ||
-                port < 1 ||
-                port > 65535 ||
-                (protocol !== 'TCP' && protocol !== 'UDP') ||
-                !address ||
-                /[\s/@?#]/.test(address)
-            ) {
-                continue;
-            }
+            const inbound = relation.host.configProfileInbounds;
+            if (inbound?.type !== 'mieru') continue;
+            const raw = inbound.rawInbound as { settings?: { transport?: string } } | null;
+            const protocol = raw?.settings?.transport;
+            if (protocol !== 'TCP' && protocol !== 'UDP') continue;
+            const { address, port } = relation.host;
+            const metadata = relation.node.nodeMetas[0]?.metadata as { aexva?: object } | null;
+            const aexva = metadata?.aexva ?? {};
 
             const hostServers = result.get(relation.hostUuid) ?? [];
             hostServers.push({

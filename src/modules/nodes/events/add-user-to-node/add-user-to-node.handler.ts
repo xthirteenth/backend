@@ -154,6 +154,9 @@ export class AddUserToNodeHandler implements IEventHandler<AddUserToNodeEvent> {
         if (inbound.type === 'shadowsocks' && isSS2022Method(inbound.rawInbound)) {
             return 'shadowsocks22';
         }
+        // The current node RPC has a UUID envelope. The node dispatches by the
+        // active profile tag before any call to the Xray API.
+        if (inbound.type === 'mieru') return 'vless';
         return inbound.type;
     }
 }

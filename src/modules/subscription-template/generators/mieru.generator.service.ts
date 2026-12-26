@@ -41,7 +41,14 @@ export class MieruGeneratorService {
             }
 
             for (const server of host.mieruServers) {
-                if (emittedNodes.has(server.nodeUuid)) {
+                const id = JSON.stringify([
+                    server.nodeUuid,
+                    server.entryCountryCode ?? '',
+                    server.address.trim(),
+                    server.port,
+                    server.protocol,
+                ]);
+                if (emittedNodes.has(id)) {
                     continue;
                 }
 
@@ -60,7 +67,7 @@ export class MieruGeneratorService {
                     username: user.id.toString(),
                     password: user.vlessUuid,
                 });
-                emittedNodes.add(server.nodeUuid);
+                emittedNodes.add(id);
             }
         }
 

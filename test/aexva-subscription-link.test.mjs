@@ -74,6 +74,7 @@ test('Mieru export only includes visible permitted hosts, deduplicates and disti
     const hosts = [
         { uuid: 'visible', mieruServers: [direct, cascade] },
         { uuid: 'duplicate', mieruServers: [direct] },
+        { uuid: 'alternate', mieruServers: [{ ...direct, port: 444 }] },
         { uuid: 'hidden', mieruServers: [{ ...direct, nodeUuid: 'hidden' }] },
         { uuid: 'disabled', mieruServers: [{ ...direct, nodeUuid: 'disabled' }] },
         { uuid: 'excluded', mieruServers: [{ ...direct, nodeUuid: 'excluded' }] },
@@ -88,9 +89,10 @@ test('Mieru export only includes visible permitted hosts, deduplicates and disti
         },
     }));
     const links = generateMieruShareLinks(hosts, resolved, '42', 'password');
-    assert.equal(links.length, 2);
+    assert.equal(links.length, 3);
     assert.equal(new URL(links[0]).hostname, 'exit.example');
     assert.equal(new URL(links[1]).hostname, 'entry.example');
+    assert.equal(new URL(links[2]).searchParams.get('port'), '444');
 });
 
 test('public link switches to HTTPS only with explicit opt-in', () => {
