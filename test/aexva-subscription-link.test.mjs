@@ -186,3 +186,18 @@ test('Native export never exposes synthetic empty-host remarks', () => {
     assert.deepEqual(nativeVisibleHosts([real, fallback], new Set(['permitted'])), [real]);
     assert.deepEqual(nativeVisibleHosts([fallback], new Set()), []);
 });
+
+test('online users are counted once across Naive and other protocol stats', async () => {
+    const source = readFileSync(
+        new URL('../src/queue/_nodes/processors/naive-accounting.ts', import.meta.url),
+        'utf8',
+    );
+    const { mergeOnlineUserIds } = await import(
+        'data:text/javascript;base64,' +
+            Buffer.from(stripTypeScriptTypes(source)).toString('base64')
+    );
+    assert.deepEqual(
+        [...mergeOnlineUserIds(['1', '2', '2'], ['2', '3', '0', '01', '9223372036854775808', 42])],
+        ['1', '2', '3'],
+    );
+});

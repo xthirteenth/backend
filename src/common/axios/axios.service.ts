@@ -353,9 +353,17 @@ export class AxiosService {
 
     public async getNaiveCumulativeStats(
         opts: INodeConnectionOpts,
-    ): Promise<TResult<{ users: { username: string; uplink: string; downlink: string }[] }>> {
+    ): Promise<
+        TResult<{
+            users: { username: string; uplink: string; downlink: string }[];
+            activeUsers?: string[];
+        }>
+    > {
         return this.request<{
-            response: { users: { username: string; uplink: string; downlink: string }[] };
+            response: {
+                users: { username: string; uplink: string; downlink: string }[];
+                activeUsers?: string[];
+            };
         }>({
             label: 'NAIVE CUMULATIVE STATS',
             path: '/node/stats/naive-cumulative-stats',

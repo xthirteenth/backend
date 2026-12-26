@@ -20,7 +20,7 @@ function decodeSnapshot(users: readonly NaiveCumulativeUser[]) {
         return bytes;
     };
     for (const user of users) {
-        if (!/^[1-9]\d*$/.test(user.username) || result.has(user.username)) {
+        if (!isNaiveUserId(user.username) || result.has(user.username)) {
             throw new Error('Invalid or duplicate Naive accounting user');
         }
         result.set(user.username, { uplink: decode(user.uplink), downlink: decode(user.downlink) });
@@ -59,4 +59,15 @@ export function calculateNaiveUsage(
         }
     }
     return { baseline, usage };
+}
+
+export function isNaiveUserId(value: unknown): value is string {
+    return (
+        typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= MAX_COUNTER
+    );
+}
+
+/** Count a user once even when several independent protocols carry data. */
+export function mergeOnlineUserIds(...groups: readonly (readonly unknown[])[]): Set<string> {
+    return new Set(groups.flat().filter(isNaiveUserId));
 }

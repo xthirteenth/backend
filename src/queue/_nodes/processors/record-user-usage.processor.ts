@@ -14,6 +14,7 @@ import { RawCacheService } from '@common/raw-cache';
 import { multiplyConsumption } from '@common/utils/nano';
 import {
     CACHE_KEYS,
+    EVENTS,
     CACHE_KEYS_TTL,
     INTERNAL_CACHE_KEYS,
     INTERNAL_CACHE_KEYS_TTL,
@@ -25,6 +26,7 @@ import { QUEUES_NAMES } from '@queue/queue.enum';
 
 import { NODES_JOB_NAMES } from '../constants/nodes-job-name.constant';
 import { IRecordUserUsagePayload } from '../interfaces';
+import { isNaiveUserId, mergeOnlineUserIds } from './naive-accounting';
 import { recordNaiveUsage, shouldPollNaive } from './naive-usage';
 
 @Processor(QUEUES_NAMES.NODES.RECORD_USER_USAGE, {
@@ -52,18 +54,33 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
         try {
             const { nodeUuid, connectionOpts, consumptionMultiplier, nodeId } = job.data;
 
+            let naiveOnline = new Set<string>();
             // Independent cumulative counters: never reset before PostgreSQL commit.
             try {
                 if (await shouldPollNaive(this.prisma, nodeUuid)) {
                     const result = await this.axios.getNaiveCumulativeStats(connectionOpts);
-                    if (result.isOk)
-                        await recordNaiveUsage(
+                    if (result.isOk) {
+                        const recorded = await recordNaiveUsage(
                             this.prisma,
                             nodeUuid,
                             result.response.users,
                             consumptionMultiplier,
+                            result.response.activeUsers,
                         );
-                    else this.logger.warn(`Naive stats unavailable for node ${nodeUuid}`);
+                        naiveOnline = mergeOnlineUserIds(recorded.onlineUsers);
+                        if (recorded.firstConnected.length) {
+                            try {
+                                await this.usersQueuesService.fireUserEventBulk({
+                                    users: recorded.firstConnected,
+                                    userEvent: EVENTS.USER.FIRST_CONNECTED,
+                                });
+                            } catch (error) {
+                                this.logger.warn(
+                                    `Naive first connection notification failed: ${String(error)}`,
+                                );
+                            }
+                        }
+                    } else this.logger.warn(`Naive stats unavailable for node ${nodeUuid}`);
                 }
             } catch (error) {
                 this.logger.error(`Naive accounting failed for node ${nodeUuid}: ${String(error)}`);
@@ -86,11 +103,12 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
                         BigInt(nodeId),
                         queryResult.response,
                         consumptionMultiplier,
+                        naiveOnline,
                     );
                 case false:
                     await this.rawCacheService.set(
                         CACHE_KEYS.NODE_USERS_ONLINE(nodeUuid),
-                        0,
+                        naiveOnline.size,
                         CACHE_KEYS_TTL.NODE_USERS_ONLINE,
                     );
 
@@ -115,6 +133,7 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
         nodeId: bigint,
         response: GetUsersStatsCommand.Response['response'],
         consumptionMultiplier: string,
+        naiveOnline: Set<string>,
     ) {
         const start = performance.now();
 
@@ -122,7 +141,7 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
             if (response.users.length === 0) {
                 await this.rawCacheService.set(
                     CACHE_KEYS.NODE_USERS_ONLINE(nodeUuid),
-                    0,
+                    naiveOnline.size,
                     CACHE_KEYS_TTL.NODE_USERS_ONLINE,
                 );
 
@@ -140,11 +159,7 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
             const pipeline = this.rawCacheService.createPipeline();
 
             response.users.forEach((user) => {
-                try {
-                    BigInt(user.username);
-                } catch {
-                    return;
-                }
+                if (!isNaiveUserId(user.username)) return;
 
                 const totalBytes = user.downlink + user.uplink;
 
@@ -152,6 +167,7 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
                     return;
                 }
 
+                naiveOnline.add(user.username);
                 pipeline.hincrby(nodeRedisKey, user.username, totalBytes);
 
                 userUsageList[userUsageIndex++] = {
@@ -167,7 +183,7 @@ export class RecordUserUsageQueueProcessor extends WorkerHost {
 
             await this.rawCacheService.set(
                 CACHE_KEYS.NODE_USERS_ONLINE(nodeUuid),
-                userUsageIndex,
+                naiveOnline.size,
                 CACHE_KEYS_TTL.NODE_USERS_ONLINE,
             );
 
