@@ -62,6 +62,11 @@ const ZSTD_OPTIONS: ZstdOptions = {
     chunkSize: 1024 * 1024,
 };
 
+interface NaiveStatsResponse {
+    users: { username: string; uplink: string; downlink: string }[];
+    activeUsers?: string[];
+}
+
 @Injectable()
 export class AxiosService {
     private readonly logger = new Logger(AxiosService.name);
@@ -353,18 +358,8 @@ export class AxiosService {
 
     public async getNaiveCumulativeStats(
         opts: INodeConnectionOpts,
-    ): Promise<
-        TResult<{
-            users: { username: string; uplink: string; downlink: string }[];
-            activeUsers?: string[];
-        }>
-    > {
-        return this.request<{
-            response: {
-                users: { username: string; uplink: string; downlink: string }[];
-                activeUsers?: string[];
-            };
-        }>({
+    ): Promise<TResult<NaiveStatsResponse>> {
+        return this.request<{ response: NaiveStatsResponse }>({
             label: 'NAIVE CUMULATIVE STATS',
             path: '/node/stats/naive-cumulative-stats',
             opts,
