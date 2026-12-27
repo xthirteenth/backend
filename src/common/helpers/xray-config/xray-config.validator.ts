@@ -1,5 +1,3 @@
-import { parseMieruOptions, parseNaiveTls } from './native-protocol-options';
-
 import { hasher } from 'node-object-hash';
 import {
     BalancingRule,
@@ -20,6 +18,7 @@ import { getVlessFlow } from '@common/utils/flow/get-vless-flow';
 
 import { UserForConfigEntity } from '@modules/users/entities/users-for-config';
 
+import { parseMieruOptions, parseNaiveTls } from './native-protocol-options';
 import {
     getDecodedKeySize,
     getSsPassword,

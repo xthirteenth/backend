@@ -34,7 +34,12 @@ export function createMieruShareLink(
     port: number,
     protocol: 'TCP' | 'UDP',
     profile: string,
-    options?: { extraPortBindings?: import('@common/helpers/xray-config/native-protocol-options').MieruPortBinding[]; mtu?: number },
+    options?: {
+        extraPortBindings?: import('@common/helpers/xray-config/native-protocol-options').MieruPortBinding[];
+        mtu?: number;
+        multiplexing?: import('@common/helpers/xray-config/native-protocol-options').MieruMultiplexing;
+        handshakeMode?: import('@common/helpers/xray-config/native-protocol-options').MieruHandshake;
+    },
 ): string | null {
     if (
         !username ||
@@ -56,6 +61,8 @@ export function createMieruShareLink(
         query.append('protocol', binding.protocol);
     }
     if (options?.mtu) query.set('mtu', String(options.mtu));
+    if (options?.multiplexing) query.set('multiplexing', options.multiplexing);
+    if (options?.handshakeMode) query.set('handshake-mode', options.handshakeMode);
     return `mierus://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${authority}?${query}`;
 }
 

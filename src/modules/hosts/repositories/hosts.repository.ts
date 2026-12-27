@@ -1,4 +1,3 @@
-import { parseMieruOptions } from '@common/helpers/xray-config/native-protocol-options';
 import type { IHostMieruServer } from '../entities/host-with-inbound-tag.entity';
 
 import { TransactionHost } from '@nestjs-cls/transactional';
@@ -12,6 +11,7 @@ import { Injectable } from '@nestjs/common';
 import { TxKyselyService } from '@common/database';
 import { getKyselyUuid } from '@common/helpers';
 import { values } from '@common/helpers/kysely/values';
+import { parseMieruOptions } from '@common/helpers/xray-config/native-protocol-options';
 import { ICrud } from '@common/types/crud-port';
 import { INTERNAL_SQUADS_MODE } from '@libs/contracts/constants';
 
@@ -276,7 +276,10 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 continue;
             const inbound = relation.host.configProfileInbounds;
             if (inbound?.type !== 'mieru') continue;
-            const raw = inbound.rawInbound as { port?: number; settings?: { transport?: string } } | null;
+            const raw = inbound.rawInbound as {
+                port?: number;
+                settings?: { transport?: string };
+            } | null;
             const protocol = raw?.settings?.transport;
             if (protocol !== 'TCP' && protocol !== 'UDP') continue;
             const { address, port } = relation.host;
@@ -294,6 +297,8 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 protocol,
                 extraPortBindings: options?.bindings.slice(1),
                 mtu: options?.mtu,
+                multiplexing: options?.multiplexing,
+                handshakeMode: options?.handshakeMode,
             });
             const rawCascade = (aexva as Record<string, unknown>).cascade;
             if (rawCascade && typeof rawCascade === 'object' && !Array.isArray(rawCascade)) {
