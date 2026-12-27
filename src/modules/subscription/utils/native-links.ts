@@ -34,6 +34,7 @@ export function createMieruShareLink(
     port: number,
     protocol: 'TCP' | 'UDP',
     profile: string,
+    options?: { extraPortBindings?: import('@common/helpers/xray-config/native-protocol-options').MieruPortBinding[]; mtu?: number },
 ): string | null {
     if (
         !username ||
@@ -50,6 +51,11 @@ export function createMieruShareLink(
     if (!isIP(bare) && !/^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(bare)) return null;
     const authority = isIP(bare) === 6 ? `[${bare}]` : bare;
     const query = new URLSearchParams({ profile, port: String(port), protocol });
+    for (const binding of options?.extraPortBindings ?? []) {
+        query.append('port', binding.portRange ?? String(binding.port));
+        query.append('protocol', binding.protocol);
+    }
+    if (options?.mtu) query.set('mtu', String(options.mtu));
     return `mierus://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${authority}?${query}`;
 }
 
@@ -92,6 +98,7 @@ export function generateMieruShareLinks(
                 server.port,
                 server.protocol,
                 name,
+                server,
             );
             if (link) {
                 links.push(link);

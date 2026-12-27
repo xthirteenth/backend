@@ -1,3 +1,5 @@
+import { parseMieruOptions, parseNaiveTls } from './native-protocol-options';
+
 import { hasher } from 'node-object-hash';
 import {
     BalancingRule,
@@ -446,6 +448,7 @@ export class XRayConfig {
                         'Use one Mieru inbound per profile with a valid port and settings.transport TCP or UDP.',
                     );
                 }
+                parseMieruOptions(Number(inbound.port), inbound.settings);
                 hasMieru = true;
             }
             if (String(inbound.protocol) === 'naive') {
@@ -462,6 +465,7 @@ export class XRayConfig {
                         'Use one Naive inbound with a valid unprivileged port, settings object and no Xray streamSettings. TLS is configured on the node.',
                     );
                 }
+                parseNaiveTls(inbound.settings);
                 hasNaive = true;
             }
             this.validateNetwork(inbound);

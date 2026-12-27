@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import { isIP } from 'node:net';
+const load = async (path) => {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    return await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
+};
+const { parseMieruOptions } = await load('../src/common/helpers/xray-config/native-protocol-options.ts');
+const { createMieruShareLink, nativeLinksToSingBox } = await load('../src/modules/subscription/utils/native-links.ts');
+test('Mieru native URI contains aligned ports and protocols, compatible clients keep primary', () => {
+    const settings = parseMieruOptions(18443, { transport: 'TCP', mtu: 1400, extraPortBindings: [{ protocol: 'UDP', portRange: '20000-20004' }] });
+    const link = createMieruShareLink('42','test-only','example.com',18443,'TCP','test',{extraPortBindings:settings.bindings.slice(1),mtu:settings.mtu});
+    const uri = new URL(link);
+    assert.deepEqual(uri.searchParams.getAll('port'), ['18443','20000-20004']);
+    assert.deepEqual(uri.searchParams.getAll('protocol'), ['TCP','UDP']);
+    assert.equal(uri.searchParams.get('mtu'), '1400');
+    assert.equal(nativeLinksToSingBox([link])[0].server_port, 18443);
+});
+test('legacy URI unchanged', () => assert.equal(createMieruShareLink('42','test-only','example.com',18443,'TCP','test'),'mierus://42:test-only@example.com?profile=test&port=18443&protocol=TCP'));

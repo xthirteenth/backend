@@ -8,6 +8,8 @@ export interface IHostMieruServer {
     address: string;
     port: number;
     protocol: 'TCP' | 'UDP';
+    extraPortBindings?: import('@common/helpers/xray-config/native-protocol-options').MieruPortBinding[];
+    mtu?: number;
 }
 
 type HostWithRawInboundConstructorData = {

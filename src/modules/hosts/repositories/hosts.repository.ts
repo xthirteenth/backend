@@ -1,3 +1,4 @@
+import { parseMieruOptions } from '@common/helpers/xray-config/native-protocol-options';
 import type { IHostMieruServer } from '../entities/host-with-inbound-tag.entity';
 
 import { TransactionHost } from '@nestjs-cls/transactional';
@@ -275,13 +276,14 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 continue;
             const inbound = relation.host.configProfileInbounds;
             if (inbound?.type !== 'mieru') continue;
-            const raw = inbound.rawInbound as { settings?: { transport?: string } } | null;
+            const raw = inbound.rawInbound as { port?: number; settings?: { transport?: string } } | null;
             const protocol = raw?.settings?.transport;
             if (protocol !== 'TCP' && protocol !== 'UDP') continue;
             const { address, port } = relation.host;
             const metadata = relation.node.nodeMetas[0]?.metadata as { aexva?: object } | null;
             const aexva = metadata?.aexva ?? {};
 
+            const options = raw?.port === port ? parseMieruOptions(port, raw.settings) : undefined;
             const hostServers = result.get(relation.hostUuid) ?? [];
             hostServers.push({
                 nodeUuid: relation.node.uuid,
@@ -290,6 +292,8 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 address,
                 port,
                 protocol,
+                extraPortBindings: options?.bindings.slice(1),
+                mtu: options?.mtu,
             });
             const rawCascade = (aexva as Record<string, unknown>).cascade;
             if (rawCascade && typeof rawCascade === 'object' && !Array.isArray(rawCascade)) {
