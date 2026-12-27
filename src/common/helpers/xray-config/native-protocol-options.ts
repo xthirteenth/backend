@@ -204,7 +204,7 @@ export function parseNaiveOptions(input: unknown) {
                 : {}),
             ...(concurrency !== undefined ? { insecure_concurrency: concurrency } : {}),
             ...(receiveWindow !== undefined ? { stream_receive_window: receiveWindow + 'MB' } : {}),
-            ...(udpOverTCP !== undefined ? { udp_over_tcp: udpOverTCP } : {}),
+            ...(udpOverTCP !== undefined ? { udp_over_tcp: { enabled: udpOverTCP } } : {}),
         },
     };
 }

@@ -74,7 +74,7 @@ test('Naive HTTP/3 URI and client JSON use only the selected host options', () =
     const out = nativeLinksToSingBox(links, [host])[0];
     assert.equal(out.quic, true);
     assert.equal(out.stream_receive_window, '8MB');
-    assert.equal(out.udp_over_tcp, true);
+    assert.deepEqual(out.udp_over_tcp, { enabled: true });
     assert.equal(out.tls.server_name, 'example.com');
     assert.equal(nativeLinksToSingBox(links, [])[0].stream_receive_window, undefined);
     assert.equal(

@@ -154,7 +154,7 @@ export interface NativeSingBoxOutbound {
     quic_session_receive_window?: string;
     insecure_concurrency?: number;
     stream_receive_window?: string;
-    udp_over_tcp?: boolean;
+    udp_over_tcp?: { enabled: boolean };
     tag: string;
     server: string;
     server_port: number;
