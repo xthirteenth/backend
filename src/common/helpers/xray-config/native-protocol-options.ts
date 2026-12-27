@@ -174,8 +174,8 @@ export function parseNaiveOptions(input: unknown) {
         min,
         max,
         transport,
-        server: {
-            ...(transport === 'h3'
+        server:
+            transport === 'h3'
                 ? {
                       network: 'udp' as const,
                       ...(serverCongestion ? { quic_congestion_control: serverCongestion } : {}),
@@ -191,8 +191,7 @@ export function parseNaiveOptions(input: unknown) {
                           : {}),
                       ...(fastOpen !== undefined ? { tcp_fast_open: fastOpen } : {}),
                       ...(multiPath !== undefined ? { tcp_multi_path: multiPath } : {}),
-                  }),
-        },
+                  },
         client: {
             ...(transport === 'h3'
                 ? {
