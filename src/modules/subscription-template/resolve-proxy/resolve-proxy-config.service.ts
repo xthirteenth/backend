@@ -20,6 +20,7 @@ import {
     resolveInboundAndMlDsa65PublicKey,
     resolveInboundAndPublicKey,
 } from '@common/helpers/xray-config';
+import { parseNaiveOptions } from '@common/helpers/xray-config/native-protocol-options';
 import { getSsPassword, isSS2022MethodFromMethod } from '@common/helpers/xray-config/ss-cipher';
 import { getVlessFlow } from '@common/utils/flow';
 import { TemplateEngine } from '@common/utils/templates/replace-templates-values';
@@ -513,7 +514,11 @@ export class ResolveProxyConfigService {
             if (!inputHost.naiveAvailable) return null;
             return {
                 protocol: 'naive',
-                protocolOptions: { username: user.id.toString(), password: user.vlessUuid },
+                protocolOptions: {
+                    username: user.id.toString(),
+                    password: user.vlessUuid,
+                    clientOptions: parseNaiveOptions(inbound.settings).client,
+                },
             };
         }
         if (String(inbound.protocol) === 'mieru') {

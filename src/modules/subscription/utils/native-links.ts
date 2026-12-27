@@ -139,9 +139,9 @@ export function generateNaiveShareLinks(
             host.port > 65535
         )
             continue;
-        const { username, password } = host.protocolOptions;
+        const { username, password, clientOptions } = host.protocolOptions;
         links.push(
-            `naive+https://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host.address}:${host.port}#${encodeURIComponent(host.finalRemark)}`,
+            `naive+${clientOptions?.quic ? 'quic' : 'https'}://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host.address}:${host.port}#${encodeURIComponent(host.finalRemark)}`,
         );
     }
     return [...new Set(links)];
@@ -149,6 +149,12 @@ export function generateNaiveShareLinks(
 
 export interface NativeSingBoxOutbound {
     type: 'mieru' | 'naive';
+    quic?: true;
+    quic_congestion_control?: string;
+    quic_session_receive_window?: string;
+    insecure_concurrency?: number;
+    stream_receive_window?: string;
+    udp_over_tcp?: boolean;
     tag: string;
     server: string;
     server_port: number;
@@ -165,7 +171,10 @@ export function nativeClientKind(userAgent: string): 'karing' | 'shadowrocket' |
 }
 
 /** Convert the same validated, entitled native URI keys into Karing's outbound format. */
-export function nativeLinksToSingBox(links: string[]): NativeSingBoxOutbound[] {
+export function nativeLinksToSingBox(
+    links: string[],
+    resolved: ResolvedProxyConfig[] = [],
+): NativeSingBoxOutbound[] {
     const outbounds: NativeSingBoxOutbound[] = [];
     for (const link of links) {
         try {
@@ -196,7 +205,7 @@ export function nativeLinksToSingBox(links: string[]): NativeSingBoxOutbound[] {
                     password,
                     transport,
                 });
-            } else if (uri.protocol === 'naive+https:') {
+            } else if (uri.protocol === 'naive+https:' || uri.protocol === 'naive+quic:') {
                 const port = Number(uri.port);
                 const tag = decodeURIComponent(uri.hash.slice(1));
                 if (
@@ -209,7 +218,20 @@ export function nativeLinksToSingBox(links: string[]): NativeSingBoxOutbound[] {
                     port > 65535
                 )
                     continue;
+                const host = resolved.find(
+                    (h) =>
+                        h.protocol === 'naive' &&
+                        h.address === server &&
+                        h.port === port &&
+                        h.finalRemark === tag &&
+                        h.protocolOptions.username === username &&
+                        h.protocolOptions.password === password &&
+                        Boolean(h.protocolOptions.clientOptions?.quic) ===
+                            (uri.protocol === 'naive+quic:'),
+                );
                 outbounds.push({
+                    ...(host?.protocol === 'naive' ? host.protocolOptions.clientOptions : {}),
+                    ...(uri.protocol === 'naive+quic:' ? { quic: true as const } : {}),
                     type: 'naive',
                     tag,
                     server,

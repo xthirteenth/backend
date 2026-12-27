@@ -116,7 +116,14 @@ export type HysteriaProtocol = {
 };
 
 export type ProtocolVariant =
-    | { protocol: 'naive'; protocolOptions: { username: string; password: string } }
+    | {
+          protocol: 'naive';
+          protocolOptions: {
+              username: string;
+              password: string;
+              clientOptions?: import('@common/helpers/xray-config/native-protocol-options').NaiveClientOptions;
+          };
+      }
     | { protocol: 'mieru'; protocolOptions: { transport: 'TCP' | 'UDP' } }
     | VlessProtocol
     | TrojanProtocol

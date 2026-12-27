@@ -22,6 +22,7 @@ interface SubscriptionPageDetails {
 const protocolName = (scheme: string) => {
     if (scheme === 'mierus' || scheme === 'mieru') return 'MIERU';
     if (scheme === 'naive+https') return 'NAIVE+HTTPS';
+    if (scheme === 'naive+quic') return 'NAIVE+QUIC';
     return scheme.toUpperCase();
 };
 
@@ -36,7 +37,7 @@ export function renderNativeSubscriptionPage(
     const canConnect = details?.canConnect ?? true;
     const items = (canConnect ? [...new Set(links)] : [])
         .filter((link) =>
-            /^(?:vless|vmess|trojan|ss|ssconf|hysteria|hysteria2|hy2|mierus|mieru|naive\+https|tuic|socks|socks5):\/\//i.test(
+            /^(?:vless|vmess|trojan|ss|ssconf|hysteria|hysteria2|hy2|mierus|mieru|naive\+https|naive\+quic|tuic|socks|socks5):\/\//i.test(
                 link,
             ),
         )

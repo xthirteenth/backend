@@ -9,10 +9,10 @@ const load = async (path) => {
             Buffer.from(stripTypeScriptTypes(source)).toString('base64')
     );
 };
-const { parseMieruOptions } = await load(
+const { parseMieruOptions, parseNaiveOptions } = await load(
     '../src/common/helpers/xray-config/native-protocol-options.ts',
 );
-const { createMieruShareLink, nativeLinksToSingBox } = await load(
+const { createMieruShareLink, nativeLinksToSingBox, generateNaiveShareLinks } = await load(
     '../src/modules/subscription/utils/native-links.ts',
 );
 test('Mieru native URI contains aligned ports and protocols, compatible clients keep primary', () => {
@@ -50,4 +50,37 @@ test('native Mieru share URI transmits supported client options', () => {
     assert.equal(uri.searchParams.get('multiplexing'), 'MULTIPLEXING_HIGH');
     assert.equal(uri.searchParams.get('handshake-mode'), 'HANDSHAKE_STANDARD');
     assert.equal(uri.searchParams.has('tcpIdleSeconds'), false);
+});
+
+test('Naive HTTP/3 URI and client JSON use only the selected host options', () => {
+    const host = {
+        protocol: 'naive',
+        protocolOptions: {
+            username: '42',
+            password: 'test-only',
+            clientOptions: parseNaiveOptions({
+                naiveTransport: 'h3',
+                naiveClientWindowMiB: 8,
+                naiveClientUdpOverTcp: true,
+            }).client,
+        },
+        address: 'example.com',
+        port: 18446,
+        finalRemark: 'test',
+        metadata: { excludeFromSubscriptionTypes: [], isDisabled: false, isHidden: false },
+    };
+    const links = generateNaiveShareLinks([host]);
+    assert.match(links[0], /^naive\+quic:\/\//);
+    const out = nativeLinksToSingBox(links, [host])[0];
+    assert.equal(out.quic, true);
+    assert.equal(out.stream_receive_window, '8MB');
+    assert.equal(out.udp_over_tcp, true);
+    assert.equal(out.tls.server_name, 'example.com');
+    assert.equal(nativeLinksToSingBox(links, [])[0].stream_receive_window, undefined);
+    assert.equal(
+        generateNaiveShareLinks([
+            { ...host, protocolOptions: { ...host.protocolOptions, clientOptions: {} } },
+        ])[0].startsWith('naive+https:'),
+        true,
+    );
 });

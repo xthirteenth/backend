@@ -18,7 +18,7 @@ import { getVlessFlow } from '@common/utils/flow/get-vless-flow';
 
 import { UserForConfigEntity } from '@modules/users/entities/users-for-config';
 
-import { parseMieruOptions, parseNaiveTls } from './native-protocol-options';
+import { parseMieruOptions, parseNaiveOptions } from './native-protocol-options';
 import {
     getDecodedKeySize,
     getSsPassword,
@@ -464,7 +464,7 @@ export class XRayConfig {
                         'Use one Naive inbound with a valid unprivileged port, settings object and no Xray streamSettings. TLS is configured on the node.',
                     );
                 }
-                parseNaiveTls(inbound.settings);
+                parseNaiveOptions(inbound.settings);
                 hasNaive = true;
             }
             this.validateNetwork(inbound);
