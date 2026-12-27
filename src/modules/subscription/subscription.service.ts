@@ -90,11 +90,22 @@ export class SubscriptionService {
     public async getSubscriptionByShortUuid(
         srrContext: ISRRContext,
         shortUuid: string,
+        aexvaV2 = false,
     ): Promise<
         SubscriptionNotFoundResponse | SubscriptionRawResponse | SubscriptionWithConfigResponse
     > {
         try {
             const { userAgent, hwidHeaders } = srrContext;
+            // Native app format selection is not authentication. Retain the native opt-in
+            // and existing response-rule restrictions until a separate app auth exists.
+            if (
+                aexvaV2 &&
+                (srrContext.respondWithRemarks ||
+                    srrContext.encryption ||
+                    srrContext.matchedResponseType !== 'SINGBOX')
+            ) {
+                return new SubscriptionNotFoundResponse();
+            }
 
             if (srrContext.matchedResponseType === 'BROWSER') {
                 const subscriptionInfo = await this.getSubscriptionInfo({
@@ -127,6 +138,13 @@ export class SubscriptionService {
                 return new SubscriptionNotFoundResponse();
             }
 
+            if (
+                aexvaV2 &&
+                (!this.canExportNativeKeys(user.response) ||
+                    !(await this.hasNativeLinksPermission(user.response.id)))
+            ) {
+                return new SubscriptionNotFoundResponse();
+            }
             if (!srrContext.overrideTemplateName) {
                 if (user.response.externalSquadUuid) {
                     let templateTypeMatcher =
@@ -196,6 +214,7 @@ export class SubscriptionService {
                 hwidCheckup = hwidCheckupResult.response;
 
                 if (!hwidCheckup.subscriptionAllowed) {
+                    if (aexvaV2) return new SubscriptionNotFoundResponse();
                     const response = new SubscriptionWithConfigResponse({
                         headers: this.getUserProfileHeadersInfo(
                             user.response,
@@ -294,6 +313,7 @@ export class SubscriptionService {
                     ? _.shuffle(hosts.response)
                     : hosts.response,
                 hostsOverrides,
+                aexvaV2,
                 allowNativeClientProtocols:
                     this.canExportNativeKeys(user.response) &&
                     (await this.hasNativeLinksPermission(user.response.id)),

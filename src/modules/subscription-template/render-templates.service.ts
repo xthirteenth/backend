@@ -49,10 +49,11 @@ export class RenderTemplatesService {
         });
 
         const nativeClient = params.allowNativeClientProtocols
-            ? nativeClientKind(srrContext.userAgent)
+            ? (params.aexvaV2 ? 'aexva' : nativeClientKind(srrContext.userAgent))
             : null;
         const nativeTarget =
-            nativeClient === 'karing' && srrContext.matchedResponseType === 'SINGBOX'
+            (nativeClient === 'karing' || nativeClient === 'aexva') &&
+            srrContext.matchedResponseType === 'SINGBOX'
                 ? 'SINGBOX'
                 : nativeClient === 'shadowrocket' &&
                     srrContext.matchedResponseType === 'XRAY_BASE64'
@@ -126,7 +127,7 @@ export class RenderTemplatesService {
                     subscription: await this.singBoxGeneratorService.generateConfig(
                         formattedHosts,
                         srrContext.overrideTemplateName,
-                        nativeLinksToSingBox(nativeLinks, nativeHosts),
+                        nativeLinksToSingBox(nativeLinks, nativeHosts, nativeClient === 'aexva'),
                     ),
                     contentType: SUBSCRIPTION_CONFIG_TYPES['SINGBOX'].CONTENT_TYPE,
                 };

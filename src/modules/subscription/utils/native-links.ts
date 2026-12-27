@@ -157,7 +157,10 @@ export interface NativeSingBoxOutbound {
     udp_over_tcp?: { enabled: boolean };
     tag: string;
     server: string;
-    server_port: number;
+    server_port?: number;
+    portBindings?: { protocol: 'TCP' | 'UDP'; port?: number; portRange?: string }[];
+    multiplexing?: string;
+    handshake_mode?: string;
     username: string;
     password: string;
     transport?: 'TCP' | 'UDP';
@@ -174,6 +177,7 @@ export function nativeClientKind(userAgent: string): 'karing' | 'shadowrocket' |
 export function nativeLinksToSingBox(
     links: string[],
     resolved: ResolvedProxyConfig[] = [],
+    fullMieru = false,
 ): NativeSingBoxOutbound[] {
     const outbounds: NativeSingBoxOutbound[] = [];
     for (const link of links) {
@@ -196,14 +200,43 @@ export function nativeLinksToSingBox(
                     port > 65535
                 )
                     continue;
+                const ports = uri.searchParams.getAll('port');
+                const protocols = uri.searchParams.getAll('protocol');
+                if (
+                    fullMieru &&
+                    (ports.length !== protocols.length ||
+                        ports.some((binding, i) => {
+                            const bounds = binding.split('-').map(Number);
+                            return (
+                                !/^\d+(?:-\d+)?$/.test(binding) ||
+                                bounds.some((n) => !Number.isInteger(n) || n < 1 || n > 65535) ||
+                                (bounds.length === 2 && bounds[0] > bounds[1]) ||
+                                (protocols[i] !== 'TCP' && protocols[i] !== 'UDP')
+                            );
+                        }))
+                ) continue;
                 outbounds.push({
                     type: 'mieru',
                     tag,
                     server,
-                    server_port: port,
+                    ...(fullMieru
+                        ? {
+                              portBindings: ports.map((binding, i) => ({
+                                  protocol: protocols[i] as 'TCP' | 'UDP',
+                                  ...(binding.includes('-')
+                                      ? { portRange: binding }
+                                      : { port: Number(binding) }),
+                              })),
+                              ...(uri.searchParams.has('multiplexing')
+                                  ? { multiplexing: uri.searchParams.get('multiplexing')! }
+                                  : {}),
+                              ...(uri.searchParams.has('handshake-mode')
+                                  ? { handshake_mode: uri.searchParams.get('handshake-mode')! }
+                                  : {}),
+                          }
+                        : { server_port: port, transport }),
                     username,
                     password,
-                    transport,
                 });
             } else if (uri.protocol === 'naive+https:' || uri.protocol === 'naive+quic:') {
                 const port = Number(uri.port);

@@ -8,6 +8,7 @@ export interface IGenerateSubscription {
     user: UserEntity;
     hosts: HostWithRawInbound[];
     allowNativeClientProtocols?: boolean;
+    aexvaV2?: boolean;
     hostsOverrides?: ExternalSquadEntity['hostOverrides'];
     fallbackOptions?: {
         showHwidMaxDeviceRemarks?: boolean;

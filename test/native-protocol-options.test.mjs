@@ -30,6 +30,12 @@ test('Mieru native URI contains aligned ports and protocols, compatible clients 
     assert.deepEqual(uri.searchParams.getAll('protocol'), ['TCP', 'UDP']);
     assert.equal(uri.searchParams.get('mtu'), '1400');
     assert.equal(nativeLinksToSingBox([link])[0].server_port, 18443);
+    const full = nativeLinksToSingBox([link], [], true)[0];
+    assert.deepEqual(full.portBindings, [
+        { protocol: 'TCP', port: 18443 },
+        { protocol: 'UDP', portRange: '20000-20004' },
+    ]);
+    assert.equal(full.server_port, undefined);
 });
 test('legacy URI unchanged', () =>
     assert.equal(
@@ -83,4 +89,10 @@ test('Naive HTTP/3 URI and client JSON use only the selected host options', () =
         ])[0].startsWith('naive+https:'),
         true,
     );
+});
+
+test('AEXVA full Mieru rejects invalid port ranges and mismatched transport arrays', () => {
+    const base = 'mierus://42:test-only@example.com?profile=test&port=18443&protocol=TCP';
+    assert.deepEqual(nativeLinksToSingBox([base + '&port=20000-19999&protocol=UDP'], [], true), []);
+    assert.deepEqual(nativeLinksToSingBox([base + '&port=20000'], [], true), []);
 });

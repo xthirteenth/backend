@@ -58,10 +58,12 @@ export class SubscriptionController {
         response: Response,
         srrContext: ISRRContext,
         shortUuid: string,
+        aexvaV2 = false,
     ): Promise<Response> {
         const result = await this.subscriptionService.getSubscriptionByShortUuid(
             srrContext,
             shortUuid,
+            aexvaV2,
         );
         if (result instanceof SubscriptionNotFoundResponse) {
             return response.status(404).send(result);
@@ -169,6 +171,9 @@ export class SubscriptionController {
         response.set('Cache-Control', 'private, no-store');
         response.vary('X-AEXVA-Client');
         response.vary('Accept');
+        if (aexvaClient === '2') {
+            return this.legacyResponse(response, srrContext, param.shortUuid, true);
+        }
         if (aexvaClient !== '1') {
             const result = await this.subscriptionService.getSubscriptionInfo({
                 searchBy: { uniqueField: param.shortUuid, uniqueFieldKey: 'shortUuid' },
