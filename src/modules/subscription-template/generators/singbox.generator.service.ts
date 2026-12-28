@@ -8,6 +8,7 @@ import type { NativeSingBoxOutbound } from '@modules/subscription/utils/native-l
 
 import { applyHostMapper } from '../host-mapper';
 import { ResolvedProxyConfig } from '../resolve-proxy/interfaces';
+import { buildAexvaXhttp } from './aexva-xhttp';
 
 /**
  * Target: sing-box 1.13.x
@@ -27,7 +28,7 @@ interface OutboundConfig {
     password?: string;
     remnawave?: { includeProxies?: boolean };
     server: string;
-    server_port: number;
+    server_port?: number;
     server_ports?: string[];
     tag: string;
     tls?: TlsConfig;
@@ -125,6 +126,7 @@ export class SingBoxGeneratorService {
         hosts: ResolvedProxyConfig[],
         overrideTemplateName?: string,
         nativeOutbounds: NativeSingBoxOutbound[] = [],
+        aexvaV2 = false,
     ): Promise<string> {
         try {
             const template = (await this.subscriptionTemplateService.getCachedTemplateByType(
@@ -136,9 +138,13 @@ export class SingBoxGeneratorService {
 
             for (const host of hosts) {
                 if (host.metadata.excludeFromSubscriptionTypes.includes('SINGBOX')) continue;
-                if (UNSUPPORTED_TRANSPORTS.has(host.transport)) continue;
+                if (
+                    UNSUPPORTED_TRANSPORTS.has(host.transport) &&
+                    !(aexvaV2 && host.transport === 'xhttp')
+                )
+                    continue;
 
-                const outbound = this.buildOutbound(host);
+                const outbound = this.buildOutbound(host, aexvaV2);
                 if (!outbound) continue;
 
                 userOutbounds.push(outbound);
@@ -163,9 +169,9 @@ export class SingBoxGeneratorService {
         }
     }
 
-    private buildOutbound(host: ResolvedProxyConfig): null | OutboundConfig {
+    private buildOutbound(host: ResolvedProxyConfig, aexvaV2 = false): null | OutboundConfig {
         try {
-            const outbound = this.buildBaseOutbound(host);
+            const outbound = this.buildBaseOutbound(host, aexvaV2);
 
             if (!outbound) return null;
 
@@ -175,7 +181,7 @@ export class SingBoxGeneratorService {
         }
     }
 
-    private buildBaseOutbound(host: ResolvedProxyConfig): null | OutboundConfig {
+    private buildBaseOutbound(host: ResolvedProxyConfig, aexvaV2 = false): null | OutboundConfig {
         if (host.protocol === 'hysteria') {
             return this.buildHysteria2Outbound(host);
         }
@@ -191,7 +197,11 @@ export class SingBoxGeneratorService {
             return null;
         }
 
-        this.applyTransport(config, host);
+        if (aexvaV2 && host.transport === 'xhttp') {
+            config.transport = buildAexvaXhttp(host.transportOptions);
+        } else {
+            this.applyTransport(config, host);
+        }
         this.applySecurity(config, host);
         this.applyMultiplex(config, host);
 

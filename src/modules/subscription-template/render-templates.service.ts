@@ -49,7 +49,9 @@ export class RenderTemplatesService {
         });
 
         const nativeClient = params.allowNativeClientProtocols
-            ? (params.aexvaV2 ? 'aexva' : nativeClientKind(srrContext.userAgent))
+            ? params.aexvaV2
+                ? 'aexva'
+                : nativeClientKind(srrContext.userAgent)
             : null;
         const nativeTarget =
             (nativeClient === 'karing' || nativeClient === 'aexva') &&
@@ -128,6 +130,7 @@ export class RenderTemplatesService {
                         formattedHosts,
                         srrContext.overrideTemplateName,
                         nativeLinksToSingBox(nativeLinks, nativeHosts, nativeClient === 'aexva'),
+                        params.aexvaV2 === true,
                     ),
                     contentType: SUBSCRIPTION_CONFIG_TYPES['SINGBOX'].CONTENT_TYPE,
                 };

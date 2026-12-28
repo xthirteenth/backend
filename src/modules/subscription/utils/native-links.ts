@@ -202,6 +202,25 @@ export function nativeLinksToSingBox(
                     continue;
                 const ports = uri.searchParams.getAll('port');
                 const protocols = uri.searchParams.getAll('protocol');
+                const multiplexing = uri.searchParams.get('multiplexing');
+                const handshake = uri.searchParams.get('handshake-mode');
+                if (
+                    fullMieru &&
+                    ((multiplexing !== null &&
+                        ![
+                            'MULTIPLEXING_DEFAULT',
+                            'MULTIPLEXING_LOW',
+                            'MULTIPLEXING_MIDDLE',
+                            'MULTIPLEXING_HIGH',
+                        ].includes(multiplexing)) ||
+                        (handshake !== null &&
+                            ![
+                                'HANDSHAKE_DEFAULT',
+                                'HANDSHAKE_STANDARD',
+                                'HANDSHAKE_NO_WAIT',
+                            ].includes(handshake)))
+                )
+                    continue;
                 if (
                     fullMieru &&
                     (ports.length !== protocols.length ||
@@ -214,7 +233,8 @@ export function nativeLinksToSingBox(
                                 (protocols[i] !== 'TCP' && protocols[i] !== 'UDP')
                             );
                         }))
-                ) continue;
+                )
+                    continue;
                 outbounds.push({
                     type: 'mieru',
                     tag,
@@ -227,12 +247,8 @@ export function nativeLinksToSingBox(
                                       ? { portRange: binding }
                                       : { port: Number(binding) }),
                               })),
-                              ...(uri.searchParams.has('multiplexing')
-                                  ? { multiplexing: uri.searchParams.get('multiplexing')! }
-                                  : {}),
-                              ...(uri.searchParams.has('handshake-mode')
-                                  ? { handshake_mode: uri.searchParams.get('handshake-mode')! }
-                                  : {}),
+                              ...(multiplexing !== null ? { multiplexing } : {}),
+                              ...(handshake !== null ? { handshake_mode: handshake } : {}),
                           }
                         : { server_port: port, transport }),
                     username,
