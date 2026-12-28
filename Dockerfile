@@ -1,6 +1,6 @@
 # Build the exact AEXVA frontend revision instead of pulling upstream's latest release.
 FROM node:24.22-trixie-slim AS frontend-build
-ARG FRONTEND_COMMIT=8ceccd0ae4ea9207594ce2d13e2ba2f91c1762ad
+ARG FRONTEND_COMMIT=c555fbf57c37975d7bc16326f7792b6fd07b9276
 WORKDIR /opt/frontend-source
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
@@ -62,20 +62,20 @@ RUN cd node_modules/@prisma/client/runtime && \
 
 FROM node:24.22-trixie-slim
 
-LABEL org.opencontainers.image.title="Remnawave"
+LABEL org.opencontainers.image.title="AEXVA"
 LABEL org.opencontainers.image.description="Powerful proxy management tool"
-LABEL org.opencontainers.image.url="https://github.com/remnawave/backend"
-LABEL org.opencontainers.image.source="https://github.com/remnawave/backend"
-LABEL org.opencontainers.image.vendor="Remnawave"
+LABEL org.opencontainers.image.url="https://github.com/xthirteenth/backend"
+LABEL org.opencontainers.image.source="https://github.com/xthirteenth/backend"
+LABEL org.opencontainers.image.vendor="AEXVA"
 LABEL org.opencontainers.image.licenses="AGPL-3.0"
 LABEL org.opencontainers.image.documentation="https://docs.rw"
 
 WORKDIR /opt/app
 
 ARG BRANCH=main
-ARG __RW_METADATA_VERSION=1.1.1
+ARG __RW_METADATA_VERSION=3.5.0
 ARG __RW_METADATA_GIT_BACKEND_COMMIT=0f344f388807f5323b49024a563b3f8146d66857
-ARG FRONTEND_COMMIT=8ceccd0ae4ea9207594ce2d13e2ba2f91c1762ad
+ARG FRONTEND_COMMIT=c555fbf57c37975d7bc16326f7792b6fd07b9276
 ARG __RW_METADATA_GIT_FRONTEND_COMMIT=${FRONTEND_COMMIT}
 ARG __RW_METADATA_GIT_BRANCH=dev
 ARG __RW_METADATA_BUILD_TIME=2011-11-11T11:11:11Z

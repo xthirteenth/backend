@@ -28,8 +28,8 @@ const description = `
 Remnawave is a powerful proxy management tool, built on top of Xray-core, with a focus on simplicity and ease of use.
 
 ## Resources
-* https://t.me/remnawave
-* https://github.com/remnawave
+* https://t.me/aexva_vpn
+* https://github.com/xthirteenth/backend
 * https://docs.rw
 `;
 

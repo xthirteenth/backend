@@ -96,3 +96,18 @@ test('AEXVA full Mieru rejects invalid port ranges and mismatched transport arra
     assert.deepEqual(nativeLinksToSingBox([base + '&port=20000-19999&protocol=UDP'], [], true), []);
     assert.deepEqual(nativeLinksToSingBox([base + '&port=20000'], [], true), []);
 });
+
+test('AEXVA v3 includes Mieru UDP MTU and OFF; v2 and external clients stay compatible', () => {
+    const link = createMieruShareLink('42', 'test-only', 'example.com', 18443, 'UDP', 'test', {
+        mtu: 1400, multiplexing: 'MULTIPLEXING_OFF', handshakeMode: 'HANDSHAKE_STANDARD',
+    });
+    const [outbound] = nativeLinksToSingBox([link], [], true, true);
+    assert.equal(outbound.mtu, 1400);
+    assert.equal(outbound.multiplexing, 'MULTIPLEXING_OFF');
+    assert.equal(outbound.handshake_mode, 'HANDSHAKE_STANDARD');
+    assert.deepEqual(nativeLinksToSingBox([link], [], true), []);
+    const [legacy] = nativeLinksToSingBox([link]);
+    assert.equal(legacy.mtu, undefined);
+    assert.equal(legacy.multiplexing, undefined);
+    assert.deepEqual(nativeLinksToSingBox([link.replace('mtu=1400', 'mtu=999')], [], true, true), []);
+});

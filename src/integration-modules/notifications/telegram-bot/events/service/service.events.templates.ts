@@ -25,7 +25,7 @@ ${separator}
 <tg-emoji emoji-id='5415680458602081205'>📚</tg-emoji> Documentation: https://docs.rw`,
         keyboard: [
             {
-                url: 'https://github.com/remnawave/panel',
+                url: 'https://github.com/xthirteenth/backend',
                 text: 'Leave a star',
                 customEmoji: '5258039825805624495',
             },

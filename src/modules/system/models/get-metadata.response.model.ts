@@ -35,11 +35,11 @@ export class GetMetadataResponseModel {
             backend: {
                 commitSha: data.backendCommitSha,
                 branch: data.branch,
-                commitUrl: `https://github.com/remnawave/backend/commit/${data.backendCommitSha}`,
+                commitUrl: `https://github.com/xthirteenth/backend/commit/${data.backendCommitSha}`,
             },
             frontend: {
                 commitSha: data.frontendCommitSha,
-                commitUrl: `https://github.com/remnawave/frontend/commit/${data.frontendCommitSha}`,
+                commitUrl: `https://github.com/xthirteenth/frontend/commit/${data.frontendCommitSha}`,
             },
         };
     }

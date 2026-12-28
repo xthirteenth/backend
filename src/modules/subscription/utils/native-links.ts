@@ -159,6 +159,7 @@ export interface NativeSingBoxOutbound {
     server: string;
     server_port?: number;
     portBindings?: { protocol: 'TCP' | 'UDP'; port?: number; portRange?: string }[];
+    mtu?: number;
     multiplexing?: string;
     handshake_mode?: string;
     username: string;
@@ -178,6 +179,7 @@ export function nativeLinksToSingBox(
     links: string[],
     resolved: ResolvedProxyConfig[] = [],
     fullMieru = false,
+    extendedMieru = false,
 ): NativeSingBoxOutbound[] {
     const outbounds: NativeSingBoxOutbound[] = [];
     for (const link of links) {
@@ -204,11 +206,20 @@ export function nativeLinksToSingBox(
                 const protocols = uri.searchParams.getAll('protocol');
                 const multiplexing = uri.searchParams.get('multiplexing');
                 const handshake = uri.searchParams.get('handshake-mode');
+                const mtu = uri.searchParams.get('mtu');
+                if (
+                    fullMieru &&
+                    extendedMieru &&
+                    mtu !== null &&
+                    (!/^\d+$/.test(mtu) || Number(mtu) < 1280 || Number(mtu) > 1500)
+                )
+                    continue;
                 if (
                     fullMieru &&
                     ((multiplexing !== null &&
                         ![
                             'MULTIPLEXING_DEFAULT',
+                            ...(extendedMieru ? ['MULTIPLEXING_OFF'] : []),
                             'MULTIPLEXING_LOW',
                             'MULTIPLEXING_MIDDLE',
                             'MULTIPLEXING_HIGH',
@@ -247,6 +258,7 @@ export function nativeLinksToSingBox(
                                       ? { portRange: binding }
                                       : { port: Number(binding) }),
                               })),
+                              ...(extendedMieru && mtu !== null ? { mtu: Number(mtu) } : {}),
                               ...(multiplexing !== null ? { multiplexing } : {}),
                               ...(handshake !== null ? { handshake_mode: handshake } : {}),
                           }

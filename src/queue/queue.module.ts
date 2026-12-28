@@ -58,7 +58,7 @@ const bullBoard = [
                     },
                     {
                         text: 'Telegram',
-                        url: 'https://t.me/remnawave',
+                        url: 'https://t.me/aexva_vpn',
                     },
                 ],
             },

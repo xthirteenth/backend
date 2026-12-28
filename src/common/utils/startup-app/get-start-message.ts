@@ -18,7 +18,7 @@ export async function getStartMessage() {
             [
                 chalk.green('💬 Community') +
                     chalk.gray(' ······ ') +
-                    chalk.white('https://t.me/remnawave'),
+                    chalk.white('https://t.me/aexva_vpn'),
             ],
             [chalk.gray('─'.repeat(60))],
             [

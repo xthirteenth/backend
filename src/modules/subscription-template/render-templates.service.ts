@@ -129,7 +129,12 @@ export class RenderTemplatesService {
                     subscription: await this.singBoxGeneratorService.generateConfig(
                         formattedHosts,
                         srrContext.overrideTemplateName,
-                        nativeLinksToSingBox(nativeLinks, nativeHosts, nativeClient === 'aexva'),
+                        nativeLinksToSingBox(
+                            nativeLinks,
+                            nativeHosts,
+                            nativeClient === 'aexva',
+                            params.aexvaV3 === true,
+                        ),
                         params.aexvaV2 === true,
                     ),
                     contentType: SUBSCRIPTION_CONFIG_TYPES['SINGBOX'].CONTENT_TYPE,

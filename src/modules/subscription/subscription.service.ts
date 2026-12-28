@@ -91,6 +91,7 @@ export class SubscriptionService {
         srrContext: ISRRContext,
         shortUuid: string,
         aexvaV2 = false,
+        aexvaV3 = false,
     ): Promise<
         SubscriptionNotFoundResponse | SubscriptionRawResponse | SubscriptionWithConfigResponse
     > {
@@ -314,6 +315,7 @@ export class SubscriptionService {
                     : hosts.response,
                 hostsOverrides,
                 aexvaV2,
+                aexvaV3,
                 allowNativeClientProtocols:
                     this.canExportNativeKeys(user.response) &&
                     (await this.hasNativeLinksPermission(user.response.id)),
