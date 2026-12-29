@@ -1,3 +1,5 @@
+import type { CascadeHostRoute } from '@modules/metadata/cascade-v2-routes';
+
 import { HostsEntity } from './hosts.entity';
 
 export interface IHostMieruServer {
@@ -20,6 +22,7 @@ type HostWithRawInboundConstructorData = {
     xrayJsonTemplate: object | null;
     mieruServers?: IHostMieruServer[];
     naiveAvailable?: boolean;
+    cascadeRoute?: CascadeHostRoute;
 } & ConstructorParameters<typeof HostsEntity>[0];
 
 export class HostWithRawInbound extends HostsEntity {
@@ -28,6 +31,7 @@ export class HostWithRawInbound extends HostsEntity {
     public xrayJsonTemplate: object | null;
     public mieruServers: IHostMieruServer[];
     public naiveAvailable: boolean;
+    public cascadeRoute?: CascadeHostRoute;
 
     constructor(data: HostWithRawInboundConstructorData) {
         super(data);
@@ -37,5 +41,6 @@ export class HostWithRawInbound extends HostsEntity {
         this.xrayJsonTemplate = data.xrayJsonTemplate;
         this.mieruServers = data.mieruServers ?? [];
         this.naiveAvailable = data.naiveAvailable === true;
+        this.cascadeRoute = data.cascadeRoute;
     }
 }

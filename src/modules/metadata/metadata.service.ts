@@ -9,6 +9,7 @@ import { GetNodeIdByUuidQuery } from '@modules/nodes/queries/get-node-id-by-uuid
 import { nativeLinksEnabled } from '@modules/subscription/utils/native-links';
 
 import { asRecord, provisionCascade } from './aexva-cascade';
+import { provisionCascadeV2 } from './aexva-cascade-v2';
 import { NodeMetadataEntity, UserMetadataEntity } from './entities';
 import { BaseMetadataResponseModel } from './models/base-metadata.response.model';
 import { NodeMetadataRepository } from './repositories/node-metadata.repository';
@@ -100,19 +101,25 @@ export class MetadataService {
 
     public async configureCascade(nodeUuid: string, raw: unknown) {
         const body = asRecord(raw);
-        const current = await this.getNodeMetadata(nodeUuid);
-        if (!current.isOk) throw new BadRequestException('Save Mieru settings first.');
-        const metadata = current.response.metadata;
+        const nodeId = await this.queryBus.execute(new GetNodeIdByUuidQuery(nodeUuid));
+        if (!nodeId.isOk || nodeId.response === null)
+            throw new BadRequestException('Node not found.');
+        const current = await this.nodeMetadataRepository.getByNodeId(nodeId.response);
+        const metadata = asRecord(current?.metadata);
         const aexva = asRecord(metadata.aexva);
         if (body.enabled === false) {
             return this.upsertNodeMetadata(nodeUuid, {
                 ...metadata,
-                aexva: { ...aexva, cascade: { enabled: false } },
+                aexva: { ...aexva, cascade: { ...asRecord(aexva.cascade), enabled: false } },
             });
         }
         if (body.enabled !== true) throw new BadRequestException('Invalid cascade settings.');
         const node = await this.queryBus.execute(new GetNodeByUuidQuery(nodeUuid));
         if (!node.isOk || !node.response) throw new BadRequestException('Node not found.');
+        if (body.version === 2) {
+            const cascade = await provisionCascadeV2(nodeUuid, body, node.response.address);
+            return this.upsertNodeMetadata(nodeUuid, { ...metadata, aexva: { ...aexva, cascade } });
+        }
         const mieru = asRecord(aexva.mieru);
         if (mieru.enabled !== true) throw new BadRequestException('Enable Mieru first.');
         const address =

@@ -15,6 +15,15 @@ import { parseMieruOptions } from '@common/helpers/xray-config/native-protocol-o
 import { ICrud } from '@common/types/crud-port';
 import { INTERNAL_SQUADS_MODE } from '@libs/contracts/constants';
 
+import {
+    enabledCascadeV2,
+    readCascadeV2,
+    mapCascadePort,
+    mapCascadeBindings,
+    resolveCascadeHost,
+} from '@modules/metadata/cascade-v2-routes';
+import type { CascadeHostRoute, CascadeTransport } from '@modules/metadata/cascade-v2-routes';
+
 import { HostsEntity } from '../entities/hosts.entity';
 import { HostsConverter } from '../hosts.converter';
 
@@ -288,7 +297,7 @@ export class HostsRepository implements ICrud<HostsEntity> {
 
             const options = raw?.port === port ? parseMieruOptions(port, raw.settings) : undefined;
             const hostServers = result.get(relation.hostUuid) ?? [];
-            hostServers.push({
+            const direct: IHostMieruServer = {
                 nodeUuid: relation.node.uuid,
                 nodeName: relation.node.name,
                 countryCode: relation.node.countryCode,
@@ -299,8 +308,28 @@ export class HostsRepository implements ICrud<HostsEntity> {
                 mtu: options?.mtu,
                 multiplexing: options?.multiplexing,
                 handshakeMode: options?.handshakeMode,
-            });
+            };
             const rawCascade = (aexva as Record<string, unknown>).cascade;
+            if (enabledCascadeV2(rawCascade)) {
+                const cascade = readCascadeV2(rawCascade);
+                if (cascade?.mode === 'both') hostServers.push(direct);
+                const entryPort =
+                    cascade && cascade.exitAddress === relation.node.address
+                        ? mapCascadePort(cascade, port, protocol)
+                        : undefined;
+                if (cascade && entryPort !== undefined) {
+                    hostServers.push({
+                        ...direct,
+                        address: cascade.entryAddress,
+                        port: entryPort,
+                        entryCountryCode: cascade.countryCode,
+                        extraPortBindings: mapCascadeBindings(cascade, direct.extraPortBindings),
+                    });
+                }
+                result.set(relation.hostUuid, hostServers);
+                continue;
+            }
+            hostServers.push(direct);
             if (rawCascade && typeof rawCascade === 'object' && !Array.isArray(rawCascade)) {
                 const cascade = rawCascade as Record<string, unknown>;
                 if (
@@ -331,6 +360,98 @@ export class HostsRepository implements ICrud<HostsEntity> {
             result.set(relation.hostUuid, hostServers);
         }
 
+        return result;
+    }
+
+    public async getCascadeRoutesByHostUuids(
+        hostUuids: string[],
+    ): Promise<Map<string, CascadeHostRoute>> {
+        const result = new Map<string, CascadeHostRoute>();
+        if (!hostUuids.length) return result;
+        const relations = await this.prisma.tx.hostsToNodes.findMany({
+            where: { hostUuid: { in: hostUuids }, node: { isDisabled: false } },
+            select: {
+                hostUuid: true,
+                host: {
+                    select: {
+                        address: true,
+                        port: true,
+                        configProfileInboundUuid: true,
+                        configProfileInbounds: { select: { type: true, rawInbound: true } },
+                    },
+                },
+                node: {
+                    select: {
+                        address: true,
+                        configProfileInboundsToNodes: {
+                            select: { configProfileInboundUuid: true },
+                        },
+                        nodeMetas: { select: { metadata: true } },
+                    },
+                },
+            },
+        });
+        const grouped = new Map<string, typeof relations>();
+        const getCascade = (r: (typeof relations)[number]): unknown => {
+            const meta = r.node.nodeMetas[0]?.metadata as {
+                aexva?: Record<string, unknown>;
+            } | null;
+            return meta?.aexva?.cascade;
+        };
+        for (const r of relations) {
+            if (
+                r.host.configProfileInbounds?.type !== 'vless' &&
+                r.host.configProfileInbounds?.type !== 'naive'
+            )
+                continue;
+            if (
+                !r.node.configProfileInboundsToNodes.some(
+                    (i) => i.configProfileInboundUuid === r.host.configProfileInboundUuid,
+                )
+            )
+                continue;
+            const group = grouped.get(r.hostUuid) ?? [];
+            group.push(r);
+            grouped.set(r.hostUuid, group);
+        }
+        for (const [hostUuid, group] of grouped) {
+            if (!group.some((r) => enabledCascadeV2(getCascade(r)))) continue;
+            // Do not guess which backend a shared host belongs to.
+            const candidates =
+                group.length === 1 ? group : group.filter((r) => r.node.address === r.host.address);
+            if (candidates.length !== 1) {
+                result.set(hostUuid, { blocked: true });
+                continue;
+            }
+            const r = candidates[0];
+            const rawCascade = getCascade(r);
+            if (!enabledCascadeV2(rawCascade)) continue;
+            const cascade = readCascadeV2(rawCascade);
+            if (!cascade) {
+                result.set(hostUuid, { blocked: true });
+                continue;
+            }
+            const raw = r.host.configProfileInbounds?.rawInbound as {
+                settings?: { naiveTransport?: string };
+                streamSettings?: { network?: string };
+            } | null;
+            const naive = r.host.configProfileInbounds?.type === 'naive';
+            const transport: CascadeTransport = (
+                naive
+                    ? raw?.settings?.naiveTransport === 'h3'
+                    : raw?.streamSettings?.network === 'kcp'
+            )
+                ? 'UDP'
+                : 'TCP';
+            const route = resolveCascadeHost(
+                cascade,
+                r.node.address,
+                r.host.port,
+                transport,
+                naive,
+            );
+            if (!route.blocked || cascade.mode === 'only') result.set(hostUuid, route);
+        }
         return result;
     }
 

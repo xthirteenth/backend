@@ -29,6 +29,7 @@ import { SECURITY_LAYERS, USERS_STATUS } from '@libs/contracts/constants';
 
 import { ExternalSquadEntity } from '@modules/external-squads/entities';
 import { HostWithRawInbound } from '@modules/hosts/entities/host-with-inbound-tag.entity';
+import { remapCascadeDownload } from '@modules/metadata/cascade-v2-routes';
 import { ISRRContext } from '@modules/subscription-response-rules/interfaces';
 import { SubscriptionSettingsEntity } from '@modules/subscription-settings/entities/subscription-settings.entity';
 import { UserEntity } from '@modules/users/entities';
@@ -152,9 +153,56 @@ export class ResolveProxyConfigService {
                 encryptionMap,
             });
 
-            if (resolvedProxyConfig) {
-                resolvedProxyConfigs.push(resolvedProxyConfig);
+            if (!resolvedProxyConfig) continue;
+            const route = inputHost.cascadeRoute;
+            if (route?.blocked) continue;
+            if (resolvedProxyConfig.protocol === 'mieru') {
+                const server = inputHost.mieruServers[0];
+                if (server)
+                    resolvedProxyConfigs.push({
+                        ...resolvedProxyConfig,
+                        address: server.address,
+                        port: server.port,
+                    });
+                continue;
             }
+            if (!route) {
+                resolvedProxyConfigs.push(resolvedProxyConfig);
+                continue;
+            }
+            if (route.mode === 'both') resolvedProxyConfigs.push(resolvedProxyConfig);
+            const cascaded: ResolvedProxyConfig = {
+                ...resolvedProxyConfig,
+                address: route.address,
+                port: route.port,
+                clientOverrides: {
+                    ...resolvedProxyConfig.clientOverrides,
+                    mapper: {},
+                    xrayJsonTemplate: null,
+                },
+                finalRemark: this.deduplicateRemark(
+                    `${finalRemark} (cascade ${route.countryCode})`,
+                    knownRemarks,
+                ),
+            };
+            if (cascaded.transport === 'xhttp') {
+                const download = remapCascadeDownload(
+                    cascaded.transportOptions.extra,
+                    route,
+                    resolvedProxyConfig.address,
+                );
+                if (!download) continue;
+                cascaded.transportOptions = { ...cascaded.transportOptions, extra: download.extra };
+            }
+            // Preserve VLESS SNI, REALITY and XHTTP settings calculated for the original host.
+            // Naive TLS must authenticate the advertised hostname.
+            if (cascaded.protocol === 'naive' && cascaded.security === 'tls') {
+                cascaded.securityOptions = {
+                    ...cascaded.securityOptions,
+                    serverName: route.address,
+                };
+            }
+            resolvedProxyConfigs.push(cascaded);
         }
 
         return resolvedProxyConfigs;

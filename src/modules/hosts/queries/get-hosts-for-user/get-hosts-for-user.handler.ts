@@ -32,6 +32,9 @@ export class GetHostsForUserHandler implements IQueryHandler<GetHostsForUserQuer
                 hostsEntities.map((host) => host.uuid),
             );
 
+            const cascadeRoutes = await this.hostsRepository.getCascadeRoutesByHostUuids(
+                hostsEntities.map((host) => host.uuid),
+            );
             const naiveAvailable = await this.hostsRepository.getAvailableNaiveHostUuids(
                 hostsEntities.map((h) => h.uuid),
             );
@@ -75,6 +78,7 @@ export class GetHostsForUserHandler implements IQueryHandler<GetHostsForUserQuer
                             : null,
                         mieruServers: mieruServersByHostUuid.get(h.uuid) ?? [],
                         naiveAvailable: naiveAvailable.has(h.uuid),
+                        cascadeRoute: cascadeRoutes.get(h.uuid),
                     });
                 }),
             );

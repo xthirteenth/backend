@@ -2,7 +2,7 @@ name: AEXVA Mieru CI
 
 on:
   push:
-    branches: [aexva/mieru-integration, aexva/naive-integration, aexva/remnashop-prep, aexva/hiddify-subscription-v2]
+    branches: [aexva/mieru-integration, aexva/naive-integration, aexva/remnashop-prep, aexva/hiddify-subscription-v2, aexva/cascade-v2]
   pull_request:
     branches: [aexva/mieru-integration, aexva/naive-integration]
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
       - name: Generate Prisma client
         run: npm run migrate:generate
       - name: Test AEXVA link encoding
-        run: node --test test/aexva-subscription-link.test.mjs test/aexva-commerce-page.test.mjs test/native-protocol-options.test.mjs test/aexva-xhttp.test.mjs
+        run: node --test test/aexva-subscription-link.test.mjs test/aexva-commerce-page.test.mjs test/native-protocol-options.test.mjs test/aexva-xhttp.test.mjs test/cascade-v2-routes.test.mjs
       - name: Lint
         run: npm run lint
       - name: Format changed source files
