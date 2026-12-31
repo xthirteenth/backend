@@ -143,7 +143,7 @@ export class SubscriptionController {
         response.set('Referrer-Policy', 'no-referrer');
         response.set(
             'Content-Security-Policy',
-            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         );
         const canConnect = canShowConnectionPage(result.response.user);
         const html = renderNativeSubscriptionPage(
@@ -198,7 +198,7 @@ export class SubscriptionController {
                 response.set('Referrer-Policy', 'no-referrer');
                 response.set(
                     'Content-Security-Policy',
-                    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
                 );
                 const canConnect = canShowConnectionPage(user);
                 const html = renderNativeSubscriptionPage(

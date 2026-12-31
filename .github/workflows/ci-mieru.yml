@@ -2,7 +2,7 @@ name: AEXVA Mieru CI
 
 on:
   push:
-    branches: [aexva/mieru-integration, aexva/naive-integration, aexva/remnashop-prep, aexva/hiddify-subscription-v2, aexva/cascade-v2]
+    branches: [aexva/mieru-integration, aexva/naive-integration, aexva/remnashop-prep, aexva/hiddify-subscription-v2, aexva/cascade-v2, aexva/monochrome]
   pull_request:
     branches: [aexva/mieru-integration, aexva/naive-integration]
   workflow_dispatch:
