@@ -63,6 +63,7 @@ import {
     ExtendUserBodyDto,
     ExtendUserParamDto,
 } from '../dtos';
+import { UserEntity } from '../entities';
 import {
     GetAllTagsResponseModel,
     GetAllUsersResponseModel,
@@ -87,6 +88,14 @@ export class UsersController {
         this.subPublicDomain = this.configService.getOrThrow('SUB_PUBLIC_DOMAIN');
     }
 
+    private toUserResponse(entity: UserEntity, payload: IJWTAuthPayload): GetFullUserResponseModel {
+        return new GetFullUserResponseModel(
+            entity,
+            this.subPublicDomain,
+            payload.role === ROLE.ADMIN,
+        );
+    }
+
     @Endpoint({
         command: CreateUserCommand,
         httpCode: HttpStatus.CREATED,
@@ -108,7 +117,7 @@ export class UsersController {
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -117,12 +126,15 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async updateUser(@Body() body: UpdateUserBodyDto): Promise<UserResponseDto> {
+    async updateUser(
+        @Body() body: UpdateUserBodyDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.updateUser(body);
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -142,7 +154,10 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: GetUsersResponseDto,
     })
-    async getUsers(@Query() query: GetUsersQueryDto): Promise<GetUsersResponseDto> {
+    async getUsers(
+        @Query() query: GetUsersQueryDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<GetUsersResponseDto> {
         const { start, size, filters, filterModes, globalFilterMode, sorting } = query;
 
         const result = await this.usersService.getAllUsers({
@@ -158,9 +173,7 @@ export class UsersController {
         return {
             response: new GetAllUsersResponseModel({
                 total: data.total,
-                users: data.users.map(
-                    (item) => new GetFullUserResponseModel(item, this.subPublicDomain),
-                ),
+                users: data.users.map((item) => this.toUserResponse(item, payload)),
             }),
         };
     }
@@ -172,15 +185,14 @@ export class UsersController {
     })
     async getUsersStream(
         @Query() query: GetUsersStreamQueryDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
     ): Promise<GetUsersStreamResponseDto> {
         const result = await this.usersService.getUsersStream(query);
 
         const data = errorHandler(result);
         return {
             response: new GetUsersStreamResponseModel({
-                users: data.users.map(
-                    (item) => new GetFullUserResponseModel(item, this.subPublicDomain),
-                ),
+                users: data.users.map((item) => this.toUserResponse(item, payload)),
                 nextCursor: data.nextCursor,
                 hasMore: data.hasMore,
             }),
@@ -247,14 +259,17 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async getUserByShortUuid(@Param() param: GetUserByShortUuidParamDto): Promise<UserResponseDto> {
+    async getUserByShortUuid(
+        @Param() param: GetUserByShortUuidParamDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.getUserByUniqueFields({
             shortUuid: param.shortUuid,
         });
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -263,14 +278,17 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async getUserById(@Param() param: GetUserByIdParamDto): Promise<UserResponseDto> {
+    async getUserById(
+        @Param() param: GetUserByIdParamDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.getUserByUniqueFields({
             id: BigInt(param.userId),
         });
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -279,14 +297,17 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async getUserByUsername(@Param() param: GetUserByUsernameParamDto): Promise<UserResponseDto> {
+    async getUserByUsername(
+        @Param() param: GetUserByUsernameParamDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.getUserByUniqueFields({
             username: param.username,
         });
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -303,12 +324,13 @@ export class UsersController {
     async revokeUserSubscription(
         @Param() param: RevokeUserSubscriptionParamDto,
         @Body() body: RevokeUserSubscriptionBodyDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
     ): Promise<UserResponseDto> {
         const result = await this.usersService.revokeUserSubscription(param.userId, body);
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -317,12 +339,15 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async disableUser(@Param() param: DisableUserParamDto): Promise<UserResponseDto> {
+    async disableUser(
+        @Param() param: DisableUserParamDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.disableUser(param.userId);
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -331,12 +356,15 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async enableUser(@Param() param: EnableUserParamDto): Promise<UserResponseDto> {
+    async enableUser(
+        @Param() param: EnableUserParamDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.enableUser(param.userId);
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -345,12 +373,15 @@ export class UsersController {
         httpCode: HttpStatus.OK,
         type: UserResponseDto,
     })
-    async resetUserTraffic(@Param() param: ResetUserTrafficParamDto): Promise<UserResponseDto> {
+    async resetUserTraffic(
+        @Param() param: ResetUserTrafficParamDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
+    ): Promise<UserResponseDto> {
         const result = await this.usersService.resetUserTraffic(param.userId);
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 
@@ -362,12 +393,13 @@ export class UsersController {
     async extendUserExpirationDate(
         @Param() param: ExtendUserParamDto,
         @Body() body: ExtendUserBodyDto,
+        @GetJWTPayload() payload: IJWTAuthPayload,
     ): Promise<UserResponseDto> {
         const result = await this.usersService.extendUserExpirationDate(param.userId, body.days);
 
         const data = errorHandler(result);
         return {
-            response: new GetFullUserResponseModel(data, this.subPublicDomain),
+            response: this.toUserResponse(data, payload),
         };
     }
 

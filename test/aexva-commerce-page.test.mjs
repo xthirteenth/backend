@@ -16,7 +16,7 @@ const { renderNativeSubscriptionPage } = await importSource(
     '../src/modules/subscription/utils/native-subscription-page.ts',
 );
 
-test('commerce flag changes delivery URL, not native entitlement behavior', () => {
+test('commerce flag preserves browser delivery for API but admin respects native entitlement', () => {
     const host = 'sub-dev.aexva.shop/sub';
     for (const native of [true, false]) {
         assert.equal(
@@ -27,6 +27,12 @@ test('commerce flag changes delivery URL, not native entitlement behavior', () =
             createDeliverySubscriptionLink(host, 'test', native, true),
             'https://sub-dev.aexva.shop/sub/test',
         );
+        for (const commerce of [true, false]) {
+            assert.equal(
+                createDeliverySubscriptionLink(host, 'test', native, commerce, true),
+                createPublicSubscriptionLink(host, 'test', native),
+            );
+        }
     }
     assert.match(createPublicSubscriptionLink(host, 'test', false), /^aexva:/);
 });

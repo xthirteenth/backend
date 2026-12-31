@@ -8,7 +8,8 @@ not a copy of the subscription-page source or a reconstructed UI.
 ## Data flow
 
 - Shop creates/renews panel users through the API. In opt-in commerce mode
-  the user API and user webhooks return an ordinary HTTPS browser subscription URL.
+  API-token requests and user webhooks return an ordinary HTTPS browser subscription URL.
+  Admin-panel requests continue to return the individual user-selected subscription type.
 - The separate stock subscription page serves status, expiry, traffic,
   renewal, account link and setup wizard. Its info API returns the same
   HTTPS URL, needed by the cabinet's renewal-link lookup.

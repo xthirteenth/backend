@@ -28,14 +28,15 @@ export function createPublicSubscriptionLink(
         : createAexvaSubscriptionLink(subPublicDomain, shortUuid);
 }
 
-/** Shop-facing delivery URL: independent of the native-key entitlement. */
+/** Shop/API delivery keeps HTTPS; the admin panel always reflects the individual entitlement. */
 export function createDeliverySubscriptionLink(
     subPublicDomain: string,
     shortUuid: string,
     nativeLinksEnabled = false,
     commercePageEnabled = false,
+    isPanelAdmin = false,
 ): string {
-    return commercePageEnabled
+    return commercePageEnabled && !isPanelAdmin
         ? createHttpsSubscriptionLink(subPublicDomain, shortUuid)
         : createPublicSubscriptionLink(subPublicDomain, shortUuid, nativeLinksEnabled);
 }

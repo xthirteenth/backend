@@ -49,7 +49,7 @@ export class GetFullUserResponseModel {
         firstConnectedAt: Date | null;
     };
 
-    constructor(entity: UserEntity, subPublicDomain: string) {
+    constructor(entity: UserEntity, subPublicDomain: string, isPanelAdmin = false) {
         this.id = Number(entity.id);
         this.shortUuid = entity.shortUuid;
         this.username = entity.username;
@@ -85,6 +85,7 @@ export class GetFullUserResponseModel {
             entity.shortUuid,
             entity.nativeLinksEnabled,
             process.env.AEXVA_COMMERCE_PAGE_ENABLED === 'true',
+            isPanelAdmin,
         );
         this.activeInternalSquads = entity.activeInternalSquads;
 
