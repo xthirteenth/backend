@@ -3,6 +3,19 @@ import { isIP } from 'node:net';
 import type { HostWithRawInbound } from '@modules/hosts/entities/host-with-inbound-tag.entity';
 import type { ResolvedProxyConfig } from '@modules/subscription-template/resolve-proxy/interfaces';
 
+/** Preserve the configured exit-region label and mark only the relayed endpoint. */
+export function formatCascadeRemark(remark: string, cascaded: boolean): string {
+    if (!cascaded) return remark;
+    const flag = remark.match(/^\p{Regional_Indicator}{2}\s*/u)?.[0] ?? '';
+    const afterFlag = remark.slice(flag.length);
+    const region =
+        afterFlag.match(/^(?!(?:CAS|TCP|UDP|TLS|SSH)\b)[A-Z]{2,3}(?=\s|$)\s*/)?.[0] ?? '';
+    const prefix = flag + region;
+    const rest = remark.slice(prefix.length).trimStart();
+    if (/^CAS(?:\s|$)/.test(rest)) return remark;
+    return [prefix.trimEnd(), 'CAS', rest].filter(Boolean).join(' ');
+}
+
 export function nativeLinksEnabled(metadata: unknown): boolean {
     if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return false;
     const aexva = (metadata as Record<string, unknown>).aexva;
@@ -97,7 +110,7 @@ export function generateMieruShareLinks(
                 server.protocol,
             ]);
             if (emitted.has(id)) continue;
-            const name = `${remark} - ${server.nodeName}${server.entryCountryCode ? ' (cascade ' + server.entryCountryCode + ')' : ''}`;
+            const name = `${formatCascadeRemark(remark, !!server.entryCountryCode)} - ${server.nodeName}`;
             const link = createMieruShareLink(
                 username,
                 password,

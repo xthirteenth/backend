@@ -12,9 +12,22 @@ const load = async (path) => {
 const { parseMieruOptions, parseNaiveOptions } = await load(
     '../src/common/helpers/xray-config/native-protocol-options.ts',
 );
-const { createMieruShareLink, nativeLinksToSingBox, generateNaiveShareLinks } = await load(
-    '../src/modules/subscription/utils/native-links.ts',
-);
+const { formatCascadeRemark, createMieruShareLink, nativeLinksToSingBox, generateNaiveShareLinks } =
+    await load('../src/modules/subscription/utils/native-links.ts');
+test('CAS label preserves the region and is applied only to actual cascade routes', () => {
+    for (const [direct, cascade] of [
+        ['🇳🇱 NE TCP Reality', '🇳🇱 NE CAS TCP Reality'],
+        ['GE TCP Reality', 'GE CAS TCP Reality'],
+        ['🇸🇪 SWE XHTTP Reality', '🇸🇪 SWE CAS XHTTP Reality'],
+        ['🇩🇪 Naive HTTPS', '🇩🇪 CAS Naive HTTPS'],
+        ['TCP Reality', 'CAS TCP Reality'],
+        ['NE Mieru UDP', 'NE CAS Mieru UDP'],
+    ]) {
+        assert.equal(formatCascadeRemark(direct, false), direct);
+        assert.equal(formatCascadeRemark(direct, true), cascade);
+        assert.equal(formatCascadeRemark(cascade, true), cascade);
+    }
+});
 test('Mieru native URI contains aligned ports and protocols, compatible clients keep primary', () => {
     const settings = parseMieruOptions(18443, {
         transport: 'TCP',
@@ -99,7 +112,9 @@ test('AEXVA full Mieru rejects invalid port ranges and mismatched transport arra
 
 test('AEXVA v3 includes Mieru UDP MTU and OFF; v2 and external clients stay compatible', () => {
     const link = createMieruShareLink('42', 'test-only', 'example.com', 18443, 'UDP', 'test', {
-        mtu: 1400, multiplexing: 'MULTIPLEXING_OFF', handshakeMode: 'HANDSHAKE_STANDARD',
+        mtu: 1400,
+        multiplexing: 'MULTIPLEXING_OFF',
+        handshakeMode: 'HANDSHAKE_STANDARD',
     });
     const [outbound] = nativeLinksToSingBox([link], [], true, true);
     assert.equal(outbound.mtu, 1400);
@@ -109,5 +124,8 @@ test('AEXVA v3 includes Mieru UDP MTU and OFF; v2 and external clients stay comp
     const [legacy] = nativeLinksToSingBox([link]);
     assert.equal(legacy.mtu, undefined);
     assert.equal(legacy.multiplexing, undefined);
-    assert.deepEqual(nativeLinksToSingBox([link.replace('mtu=1400', 'mtu=999')], [], true, true), []);
+    assert.deepEqual(
+        nativeLinksToSingBox([link.replace('mtu=1400', 'mtu=999')], [], true, true),
+        [],
+    );
 });

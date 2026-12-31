@@ -100,6 +100,8 @@ test('Mieru export only includes visible permitted hosts, deduplicates and disti
     assert.equal(links.length, 3);
     assert.equal(new URL(links[0]).hostname, 'exit.example');
     assert.equal(new URL(links[1]).hostname, 'entry.example');
+    assert.equal(new URL(links[0]).searchParams.get('profile'), 'visible - Germany');
+    assert.equal(new URL(links[1]).searchParams.get('profile'), 'CAS visible - Germany');
     assert.equal(new URL(links[2]).searchParams.get('port'), '444');
 });
 

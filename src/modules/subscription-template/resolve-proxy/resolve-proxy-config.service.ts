@@ -32,6 +32,7 @@ import { HostWithRawInbound } from '@modules/hosts/entities/host-with-inbound-ta
 import { remapCascadeDownload } from '@modules/metadata/cascade-v2-routes';
 import { ISRRContext } from '@modules/subscription-response-rules/interfaces';
 import { SubscriptionSettingsEntity } from '@modules/subscription-settings/entities/subscription-settings.entity';
+import { formatCascadeRemark } from '@modules/subscription/utils/native-links';
 import { UserEntity } from '@modules/users/entities';
 
 import {
@@ -181,7 +182,7 @@ export class ResolveProxyConfigService {
                     xrayJsonTemplate: null,
                 },
                 finalRemark: this.deduplicateRemark(
-                    `${finalRemark} (cascade ${route.countryCode})`,
+                    formatCascadeRemark(finalRemark, true),
                     knownRemarks,
                 ),
             };

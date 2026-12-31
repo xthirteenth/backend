@@ -62,6 +62,7 @@ import {
 import { GetSubpageConfigResponseModel } from './models/get-subpage-config.response.model';
 import { getSubscriptionRefillDate, getSubscriptionUserInfo } from './utils/get-user-info.headers';
 import {
+    formatCascadeRemark,
     generateMieruShareLinks,
     generateNaiveShareLinks,
     nativeVisibleHosts,
@@ -429,7 +430,7 @@ export class SubscriptionService {
                     if (servers.has(id)) continue;
                     servers.set(id, {
                         id,
-                        name: `${remark} - ${server.nodeName}`,
+                        name: `${formatCascadeRemark(remark, !!server.entryCountryCode)} - ${server.nodeName}`,
                         entry_country_code: server.entryCountryCode,
                         country_code: server.countryCode,
                         engine_profile_id: id,

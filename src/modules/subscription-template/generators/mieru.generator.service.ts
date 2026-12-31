@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { HostWithRawInbound } from '@modules/hosts/entities/host-with-inbound-tag.entity';
+import { formatCascadeRemark } from '@modules/subscription/utils/native-links';
 import { UserEntity } from '@modules/users/entities';
 
 import { ResolvedProxyConfig } from '../resolve-proxy/interfaces';
@@ -58,7 +59,7 @@ export class MieruGeneratorService {
                 }
 
                 proxies.push({
-                    name: `${remark} - ${server.nodeName}`,
+                    name: `${formatCascadeRemark(remark, !!server.entryCountryCode)} - ${server.nodeName}`,
                     type: 'mieru',
                     server: address,
                     port: server.port,
