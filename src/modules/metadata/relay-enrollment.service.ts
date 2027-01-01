@@ -12,7 +12,7 @@ import { CascadePort, isHostname } from './cascade-v2-routes';
 import { MetadataService } from './metadata.service';
 import { deriveRelayRoutes } from './relay-install-plan';
 
-const REVISION = '92852bbc7fdb2888e6a8016efd746a1b97729ea4';
+const REVISION = 'e46d399d8912fbe340766b2c1bce9b720612d05a';
 const TTL_SECONDS = 1800;
 const ticketKey = (ticket: string) =>
     'aexva:relay-install:' + createHash('sha256').update(ticket).digest('hex');
