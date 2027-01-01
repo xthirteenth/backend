@@ -182,3 +182,31 @@ test('automatic relay derives VLESS, XHTTP, Naive QUIC and Mieru hopping ports',
         /must belong/,
     );
 });
+
+test('protocol recovery is limited to explicit native sync failures', async () => {
+    const source = readFileSync(
+        new URL('../src/queue/_nodes/processors/native-protocol-health.ts', import.meta.url),
+        'utf8',
+    );
+    const { normalizeNativeHealth, wantsNativeRecovery } = await import(
+        'data:text/javascript;base64,' +
+            Buffer.from(stripTypeScriptTypes(source)).toString('base64')
+    );
+    for (const raw of [
+        null,
+        undefined,
+        {},
+        { mieru: 'invented', naive: 'disabled' },
+        { mieru: 'online', naive: 'idle' },
+    ]) {
+        assert.equal(wantsNativeRecovery(normalizeNativeHealth(raw)), false);
+    }
+    assert.equal(
+        wantsNativeRecovery(normalizeNativeHealth({ mieru: 'sync-required', naive: 'online' })),
+        true,
+    );
+    assert.equal(
+        wantsNativeRecovery(normalizeNativeHealth({ mieru: 'idle', naive: 'sync-required' })),
+        true,
+    );
+});

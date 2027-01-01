@@ -20,6 +20,11 @@ import { QUEUES_NAMES } from '@queue/queue.enum';
 
 import { NODES_JOB_NAMES } from '../constants/nodes-job-name.constant';
 import { INodeHealthCheckPayload } from '../interfaces';
+import {
+    normalizeNativeHealth,
+    protocolHealthKey,
+    wantsNativeRecovery,
+} from './native-protocol-health';
 
 @Processor(QUEUES_NAMES.NODES.HEALTH_CHECK, {
     concurrency: 40,
@@ -119,6 +124,24 @@ export class NodeHealthCheckQueueProcessor extends WorkerHost {
             },
         ]);
 
+        // Older nodes may not expose native protocol health. Unknown never triggers recovery.
+        const native = await this.axios.getNativeProtocolHealth(connectionOpts);
+        const health = normalizeNativeHealth(native.isOk ? native.response : undefined);
+        await this.rawCacheService.set(
+            protocolHealthKey(nodeUuid),
+            { ...health, xray: 'online', checkedAt: new Date().toISOString() },
+            45,
+        );
+        const needsNativeRecovery = wantsNativeRecovery(health);
+        const mayRecover =
+            !needsNativeRecovery ||
+            (await this.rawCacheService.setIfAbsent('aexva:native-recover:' + nodeUuid, '1', 60));
+        if (isConnected && needsNativeRecovery && mayRecover) {
+            // The existing start workflow builds a fresh authoritative user/config snapshot.
+            // No force flag: a healthy and unchanged Xray core is not restarted.
+            await this.nodesQueuesService.startNode({ nodeUuid, recovery: true });
+        }
+
         const reports = stats.plugins.torrentBlocker.reportsCount;
         if (reports !== undefined && reports > 0) {
             await this.nodesQueuesService.collectReports({
@@ -141,7 +164,12 @@ export class NodeHealthCheckQueueProcessor extends WorkerHost {
                 return;
             }
 
-            await this.nodesQueuesService.startNode({ nodeUuid });
+            if (mayRecover) {
+                await this.nodesQueuesService.startNode({
+                    nodeUuid,
+                    recovery: needsNativeRecovery,
+                });
+            }
 
             this.eventEmitter.emit(
                 EVENTS.NODE.CONNECTION_RESTORED,
@@ -161,6 +189,7 @@ export class NodeHealthCheckQueueProcessor extends WorkerHost {
             CACHE_KEYS.NODE_SYSTEM_INFO(nodeUuid),
             CACHE_KEYS.NODE_USERS_ONLINE(nodeUuid),
             CACHE_KEYS.NODE_XRAY_UPTIME(nodeUuid),
+            protocolHealthKey(nodeUuid),
         ]);
 
         const newNodeEntity = await this.commandBus.execute(

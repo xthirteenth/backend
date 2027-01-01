@@ -356,6 +356,17 @@ export class AxiosService {
         });
     }
 
+    public async getNativeProtocolHealth(opts: INodeConnectionOpts): Promise<TResult<unknown>> {
+        return this.request<{ response: unknown }>({
+            label: 'NATIVE PROTOCOL HEALTH',
+            path: '/node/stats/aexva-protocol-health',
+            opts,
+            method: 'get',
+            logAxiosError: false,
+            timeout: 10000,
+        });
+    }
+
     public async getNaiveCumulativeStats(
         opts: INodeConnectionOpts,
     ): Promise<TResult<NaiveStatsResponse>> {

@@ -1,6 +1,6 @@
 # Build the exact AEXVA frontend revision instead of pulling upstream's latest release.
 FROM node:24.22-trixie-slim AS frontend-build
-ARG FRONTEND_COMMIT=82f15cd8839c6b7f4d6fa6dcdfacbf144f6bd661
+ARG FRONTEND_COMMIT=1b605f6fa1ce9c7061dd59a9a1dcbd4e1dd19d6f
 WORKDIR /opt/frontend-source
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
@@ -75,7 +75,7 @@ WORKDIR /opt/app
 ARG BRANCH=main
 ARG __RW_METADATA_VERSION=3.5.0
 ARG __RW_METADATA_GIT_BACKEND_COMMIT=0f344f388807f5323b49024a563b3f8146d66857
-ARG FRONTEND_COMMIT=82f15cd8839c6b7f4d6fa6dcdfacbf144f6bd661
+ARG FRONTEND_COMMIT=1b605f6fa1ce9c7061dd59a9a1dcbd4e1dd19d6f
 ARG __RW_METADATA_GIT_FRONTEND_COMMIT=${FRONTEND_COMMIT}
 ARG __RW_METADATA_GIT_BRANCH=dev
 ARG __RW_METADATA_BUILD_TIME=2011-11-11T11:11:11Z

@@ -20,6 +20,7 @@ import { JwtDefaultGuard } from '@common/guards/jwt-guards/def-jwt-guard';
 import { RolesGuard } from '@common/guards/roles';
 import { ScopesGuard } from '@common/guards/scopes';
 import { errorHandler } from '@common/helpers/error-handler.helper';
+import { RawCacheService } from '@common/raw-cache';
 import { CONTROLLERS_INFO, METADATA_CONTROLLER } from '@libs/contracts/api';
 import {
     GetNodeMetadataCommand,
@@ -28,6 +29,11 @@ import {
     UpsertUserMetadataCommand,
 } from '@libs/contracts/commands';
 import { ROLE } from '@libs/contracts/constants';
+
+import {
+    protocolHealthKey,
+    type ProtocolHealth,
+} from '@queue/_nodes/processors/native-protocol-health';
 
 import {
     GetNodeMetadataParamDto,
@@ -53,6 +59,7 @@ export class MetadataController {
     constructor(
         private readonly metadataService: MetadataService,
         private readonly relayEnrollment: RelayEnrollmentService,
+        private readonly rawCache: RawCacheService,
     ) {}
 
     @Get('user/:userId/aexva-native-links')
@@ -133,6 +140,15 @@ export class MetadataController {
         const data = errorHandler(result);
         return {
             response: data,
+        };
+    }
+
+    @Get('node/:uuid/aexva-protocol-health')
+    @Header('Cache-Control', 'private, no-store')
+    @Roles(ROLE.ADMIN)
+    async getProtocolHealth(@Param() params: GetNodeMetadataParamDto) {
+        return {
+            response: await this.rawCache.get<ProtocolHealth>(protocolHealthKey(params.uuid)),
         };
     }
 

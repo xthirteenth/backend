@@ -42,9 +42,9 @@ export class StartNodeProcessor extends WorkerHost {
         super();
     }
 
-    async process(job: Job<{ nodeUuid: string; force?: boolean }>) {
+    async process(job: Job<{ nodeUuid: string; force?: boolean; recovery?: boolean }>) {
         try {
-            const { nodeUuid, force } = job.data;
+            const { nodeUuid, force, recovery } = job.data;
 
             const nodeCheckup = await this.queryBus.execute(new GetNodeByUuidQuery(nodeUuid));
 
@@ -55,7 +55,7 @@ export class StartNodeProcessor extends WorkerHost {
 
             const { response: node } = nodeCheckup;
 
-            if (node.isConnecting) {
+            if (node.isConnecting || (recovery && node.isDisabled)) {
                 return;
             }
 
