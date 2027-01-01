@@ -62,6 +62,7 @@ export const configSchema = z
         METRICS_USER: z.string().min(1),
         METRICS_PASS: z.string().min(1),
         SUB_PUBLIC_DOMAIN: z.string(),
+        AEXVA_RELAY_PANEL_IPV4: z.string().optional(),
         AEXVA_COMMERCE_PAGE_ENABLED: booleanString('false'),
         AEXVA_LEGACY_CLIENT_FORMATS_ENABLED: booleanString('false'),
         AEXVA_SHOP_NATIVE_LINKS_TOKEN_UUID: z.string().uuid().optional(),

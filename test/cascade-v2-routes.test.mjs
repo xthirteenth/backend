@@ -95,3 +95,90 @@ test('Mieru ranges remap only provisioned ports', () => {
         { protocol: 'UDP', portRange: '443-444' },
     ]);
 });
+
+const moduleUrl = (code) =>
+    'data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(code)).toString('base64');
+const planModule = readFileSync(
+    new URL('../src/modules/metadata/relay-install-plan.ts', import.meta.url),
+    'utf8',
+)
+    .replace(
+        "'@common/helpers/xray-config/native-protocol-options'",
+        JSON.stringify(
+            moduleUrl(
+                readFileSync(
+                    new URL(
+                        '../src/common/helpers/xray-config/native-protocol-options.ts',
+                        import.meta.url,
+                    ),
+                    'utf8',
+                ),
+            ),
+        ),
+    )
+    .replace(
+        "'./aexva-cascade'",
+        JSON.stringify(
+            moduleUrl(
+                "export const asRecord = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};",
+            ),
+        ),
+    )
+    .replace("'./cascade-v2-routes'", JSON.stringify(moduleUrl(source)));
+const { deriveRelayRoutes } = await import(moduleUrl(planModule));
+test('automatic relay derives VLESS, XHTTP, Naive QUIC and Mieru hopping ports', () => {
+    const address = '1.2.3.4';
+    const hosts = [
+        { address, port: 443, type: 'vless', raw: { streamSettings: { network: 'tcp' } } },
+        {
+            address,
+            port: 8443,
+            type: 'vless',
+            raw: { streamSettings: { network: 'xhttp' } },
+            xhttpExtraParams: { downloadSettings: { address, port: 8444 } },
+        },
+        {
+            address,
+            port: 12345,
+            type: 'mieru',
+            raw: {
+                port: 12345,
+                settings: {
+                    transport: 'TCP',
+                    extraPortBindings: [{ protocol: 'UDP', portRange: '12346-12348' }],
+                },
+            },
+        },
+        { address, port: 443, type: 'naive', raw: { settings: { naiveTransport: 'h3' } } },
+    ];
+    const routes = deriveRelayRoutes(hosts, address);
+    assert.deepEqual(
+        routes.map((r) => r.protocol + ':' + r.entryPort),
+        [
+            'TCP:443',
+            'TCP:8443',
+            'TCP:8444',
+            'TCP:12345',
+            'UDP:443',
+            'UDP:12346',
+            'UDP:12347',
+            'UDP:12348',
+        ],
+    );
+    assert.ok(routes.every((r) => r.entryPort === r.exitPort));
+    assert.throws(
+        () =>
+            deriveRelayRoutes(
+                [
+                    {
+                        ...hosts[1],
+                        xhttpExtraParams: {
+                            downloadSettings: { address: 'another.example', port: 8444 },
+                        },
+                    },
+                ],
+                address,
+            ),
+        /must belong/,
+    );
+});

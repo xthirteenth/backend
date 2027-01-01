@@ -40,6 +40,7 @@ import {
     UpsertUserMetadataResponseDto,
 } from './dtos';
 import { MetadataService } from './metadata.service';
+import { RelayEnrollmentService } from './relay-enrollment.service';
 
 @ApiBearerAuth('Authorization')
 @ApiScopeResource(CONTROLLERS_INFO.METADATA.resource)
@@ -49,7 +50,10 @@ import { MetadataService } from './metadata.service';
 @UseFilters(HttpExceptionFilter)
 @Controller(METADATA_CONTROLLER)
 export class MetadataController {
-    constructor(private readonly metadataService: MetadataService) {}
+    constructor(
+        private readonly metadataService: MetadataService,
+        private readonly relayEnrollment: RelayEnrollmentService,
+    ) {}
 
     @Get('user/:userId/aexva-native-links')
     @Header('Cache-Control', 'private, no-store')
@@ -130,6 +134,13 @@ export class MetadataController {
         return {
             response: data,
         };
+    }
+
+    @Post('node/:uuid/aexva-relay-install')
+    @Header('Cache-Control', 'private, no-store')
+    @Roles(ROLE.ADMIN)
+    async createRelayInstall(@Param() params: GetNodeMetadataParamDto, @Body() body: unknown) {
+        return { response: await this.relayEnrollment.create(params.uuid, body) };
     }
 
     @Post('node/:uuid/aexva-cascade')

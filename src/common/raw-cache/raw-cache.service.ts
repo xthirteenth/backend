@@ -45,6 +45,10 @@ export class RawCacheService {
         }
     }
 
+    async setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+        return (await this.redis.set(key, value, 'EX', ttlSeconds, 'NX')) === 'OK';
+    }
+
     async setString(key: string, value: string, ttlSeconds?: number): Promise<void> {
         if (ttlSeconds) {
             await this.redis.set(key, value, 'EX', ttlSeconds);
